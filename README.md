@@ -59,7 +59,7 @@ letmedraw/
         ├── PropertiesPanel.jsx       # Left floating inspector for shape & note styling
         ├── ToolTip.jsx               # Hover tooltip badge (top/bottom & left/center/right)
         ├── TopMenu.jsx               # Top-left hamburger menu (Export, Grid, Reset, Clear)
-        ├── TopToolbar.jsx            # Top-center tool dock (Lock, tools, More menu)
+        ├── TopToolbar.jsx            # Top-center tool dock (tools and More menu)
         └── WhiteboardCanvas.jsx      # Canvas lifecycle, DPR render loop, PNG export
 ```
 
@@ -72,7 +72,7 @@ letmedraw/
 - **`index.html`**: Defines the document head, links `/favicon.svg`, and mounts `#root` loading `src/main.jsx`.
 - **`src/main.jsx`**: Mounts `<App />` inside React `StrictMode` and loads `src/global.css`.
 - **`src/global.css`**: Imports Tailwind CSS (`@import "tailwindcss";`), locks `html`, `body`, and `#root` to `100%` width/height with `overflow: hidden` so browser zoom never creates stray scrollbars, and defines `.opacity-slider`, `.bg-checkerboard`, and `.canvas-grid-light`.
-- **`src/App.jsx`**: Owns the core application state (`elements`, `history`, `historyIndex`, `selectedId`, `activeTool`, `isToolLocked`, `defaultStyle`, `showGrid`, `pan`, `zoom`, `mobilePanelOpen`) and coordinates updates between the toolbars, properties panel, and canvas. Keeping state at this level allows property edits, layer reordering, undo/redo, and shortcuts to operate on one consistent `elements` array.
+- **`src/App.jsx`**: Owns the core application state (`elements`, `history`, `historyIndex`, `selectedId`, `activeTool`, `defaultStyle`, `showGrid`, `pan`, `zoom`, `mobilePanelOpen`) and coordinates updates between the toolbars, properties panel, and canvas. Keeping state at this level allows property edits, layer reordering, undo/redo, and shortcuts to operate on one consistent `elements` array.
 
 ### Constants
 
@@ -83,7 +83,7 @@ letmedraw/
 - **`src/components/CanvasIcons.jsx`**: Exports all UI icons from `react-icons/lu` and `react-icons/tb` alongside wrapper components (`ToolIcon`, `FillIcon`, `StrokeWidthIcon`, `StrokeStyleIcon`, `SloppinessIcon`, `EdgesIcon`) so every icon in the app comes from `react-icons`.
 - **`src/components/ToolTip.jsx`**: Exports `TooltipBadge`, a CSS `group-hover` tooltip supporting `position` (`"bottom"` or `"top"`) and `align` (`"center"`, `"left"`, or `"right"`) so tooltips near screen edges or at the bottom-left bar stay inside the viewport.
 - **`src/components/TopMenu.jsx`**: Renders the top-left menu button (`MenuIcon`) and its dropdown with **Export image (PNG)**, **Show grid**, **Reset canvas view**, and **Reset the canvas**.
-- **`src/components/TopToolbar.jsx`**: Renders the floating top-center tool bar with the **Lock** toggle (`isToolLocked`), all 11 drawing/navigation tools with single-letter shortcut badges, and the **More** (`⋮`) menu (**Duplicate selected**, **Delete selected**, **Clear canvas**).
+- **`src/components/TopToolbar.jsx`**: Renders the floating top-center tool bar with all 11 drawing/navigation tools, single-letter shortcut badges, and the **More** (`⋮`) menu (**Duplicate selected**, **Delete selected**, **Clear canvas**).
 - **`src/components/PropertiesPanel.jsx`**: Renders the floating left inspector when a drawing tool or element is active/selected, exposing Stroke, Background, Fill, Stroke width, Stroke style, Sloppiness, Edges, Opacity (`0`–`100`), and Layers (`back`, `backward`, `forward`, `front`).
 - **`src/components/ColorSwatchRow.jsx`**: Reusable swatch row + hidden native `<input type="color">` used by both **Stroke** and **Background** in `PropertiesPanel.jsx` to avoid duplicating swatch markup and selection logic.
 - **`src/components/BottomControls.jsx`**: Renders the fixed bottom-left **Undo / Redo** group, **Zoom** (`-`, `%` reset, `+`) group, and the mobile-only **Style** toggle button at bottom-right.
