@@ -3,19 +3,25 @@ import { TOP_TOOLS } from '../constants/canvasDefaults'
 import { useOutsideClick } from '../hooks/useOutsideClick'
 import {
   CopyIcon,
+  IconsIcon,
   ImageIcon,
   LaserIcon,
+  LockIcon,
   MoreVerticalIcon,
   ToolIcon,
   TrashIcon,
+  UnlockIcon,
 } from './CanvasIcons'
 import TooltipBadge from './ToolTip'
 
 export function TopToolbar({
   activeTool,
   hasSelection,
+  toolLocked = false,
   onSelectTool,
+  onToggleToolLock,
   onInsertImage,
+  onOpenIconPicker,
   onDuplicateSelected,
   onDeleteSelected,
   onClearCanvas,
@@ -28,6 +34,7 @@ export function TopToolbar({
 
   const moreItems = [
     { label: 'Insert image', shortcut: 'Shift+I', onClick: onInsertImage, Icon: ImageIcon },
+    { label: 'Insert icon', shortcut: 'I', onClick: onOpenIconPicker, Icon: IconsIcon },
     {
       label: 'Laser pointer',
       shortcut: 'U',
@@ -43,6 +50,34 @@ export function TopToolbar({
   return (
     <div className="hidden sm:block fixed top-4 left-1/2 -translate-x-1/2 z-30 max-w-[calc(100vw-5.5rem)]">
       <div className="flex items-center gap-0.5 bg-white rounded-xl border border-black/6 shadow-[0_1px_6px_rgba(0,0,0,0.08),0_0_1px_rgba(0,0,0,0.06)] px-1.5 py-1 overflow-x-auto sm:overflow-visible">
+        <button
+          type="button"
+          aria-pressed={toolLocked}
+          aria-label="Keep selected tool active after drawing (Q)"
+          onClick={onToggleToolLock}
+          className={`group relative w-9 h-9 shrink-0 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
+            toolLocked
+              ? 'bg-[#e0dfff] text-[#030064]'
+              : 'text-[#1b1b1f] hover:bg-[#f3f3fa]'
+          }`}
+        >
+          {toolLocked ? (
+            <LockIcon size={16} aria-hidden="true" />
+          ) : (
+            <UnlockIcon size={16} aria-hidden="true" />
+          )}
+          <span
+            className={`absolute bottom-0.5 right-1 text-[9px] font-medium leading-none pointer-events-none ${
+              toolLocked ? 'text-[#5b57d1]' : 'text-[#868e96]'
+            }`}
+          >
+            Q
+          </span>
+          <TooltipBadge label="Keep selected tool active (Q)" align="left" />
+        </button>
+
+        <div className="w-px h-5 bg-[#ececf2] mx-0.5 shrink-0" />
+
         {TOP_TOOLS.map((tool) => {
           const isActive = activeTool === tool.id
           return (
@@ -105,10 +140,10 @@ export function TopToolbar({
           </button>
 
           {moreOpen && (
-            <div className="fixed top-16 right-4 sm:right-auto sm:left-1/2 sm:translate-x-48 z-40 w-56 bg-white rounded-xl border border-black/8 shadow-[0_6px_20px_rgba(0,0,0,0.09)] p-1.5 text-xs text-[#1b1b1f]">
+            <div className="absolute top-full right-[-6px] mt-2.5 z-40 w-52 bg-white rounded-xl border border-black/8 shadow-[0_6px_24px_rgba(0,0,0,0.1)] p-2 text-[13px] text-[#1b1b1f]">
               {moreItems.map((item) => (
                 <div key={item.label}>
-                  {item.divider && <div className="my-1 h-px bg-[#ececf2]" />}
+                  {item.divider && <div className="my-1.5 h-px bg-[#ececf2]" />}
                   <button
                     type="button"
                     disabled={item.disabled}
@@ -117,7 +152,7 @@ export function TopToolbar({
                       item.onClick()
                       setMoreOpen(false)
                     }}
-                    className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-lg transition-colors cursor-pointer text-left ${
+                    className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg transition-colors cursor-pointer text-left ${
                       item.danger
                         ? 'text-[#e03131] hover:bg-[#fff5f5]'
                         : item.active
@@ -126,12 +161,12 @@ export function TopToolbar({
                     }`}
                   >
                     <span className="flex items-center gap-2.5">
-                      <item.Icon size={15} aria-hidden="true" />
+                      <item.Icon size={16} aria-hidden="true" />
                       <span>{item.label}</span>
                     </span>
                     {item.shortcut && (
                       <span
-                        className={`text-[10px] font-medium ${
+                        className={`text-sm font-medium ${
                           item.active ? 'text-[#5b57d1]' : 'text-[#868e96]'
                         }`}
                       >

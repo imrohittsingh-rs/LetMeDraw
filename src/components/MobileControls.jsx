@@ -3,8 +3,10 @@ import { BACKGROUND_COLORS, STROKE_COLORS } from '../constants/canvasDefaults'
 import { useOutsideClick } from '../hooks/useOutsideClick'
 import {
   CopyIcon,
+  IconsIcon,
   ImageIcon,
   LaserIcon,
+  LockIcon,
   MoreVerticalIcon,
   RedoIcon,
   ScribbleIcon,
@@ -12,6 +14,7 @@ import {
   ToolIcon,
   TrashIcon,
   UndoIcon,
+  UnlockIcon,
 } from './CanvasIcons'
 import { StyleOptions } from './StyleOptions'
 
@@ -57,7 +60,7 @@ function ColorPopover({ title, swatches, value, fallback, onChange }) {
     <div className="space-y-3">
       <p className="text-xs font-medium">{title}</p>
       <section>
-        <p className="text-[11px] text-[#495057] mb-2">Colors</p>
+        <p className="text-sm text-[#495057] mb-2">Colors</p>
         <div className="grid grid-cols-5 gap-2">
           {swatches.map((s) => {
             const transp = s.hex === 'transparent'
@@ -99,7 +102,7 @@ function ColorPopover({ title, swatches, value, fallback, onChange }) {
         </div>
       </section>
       <section>
-        <p className="text-[11px] text-[#495057] mb-1.5">Hex code</p>
+        <p className="text-sm text-[#495057] mb-1.5">Hex code</p>
         <div className="flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-black/10 bg-[#fafafc]">
           <span className="text-xs text-[#6b7280] select-none">#</span>
           <input
@@ -123,11 +126,14 @@ export function MobileControls({
   isTextMode = false,
   isArrowMode = false,
   isLineMode = false,
+  toolLocked = false,
   styleProps,
   canUndo,
   canRedo,
   onSelectTool,
+  onToggleToolLock,
   onInsertImage,
+  onOpenIconPicker,
   onUpdateStyle,
   onLayerAction,
   onUndo,
@@ -202,11 +208,18 @@ export function MobileControls({
 
   const moreItems = [
     { label: 'Insert image', onClick: onInsertImage, Icon: ImageIcon },
+    { label: 'Insert icon', onClick: onOpenIconPicker, Icon: IconsIcon },
     {
       label: 'Laser pointer',
       active: activeTool === 'laser',
       onClick: () => handleSelectTool('laser'),
       Icon: LaserIcon,
+    },
+    {
+      label: toolLocked ? 'Unlock tool' : 'Lock tool',
+      active: toolLocked,
+      onClick: onToggleToolLock,
+      Icon: toolLocked ? LockIcon : UnlockIcon,
     },
     { label: 'Duplicate selected', divider: true, disabled: !hasSelection, onClick: onDuplicateSelected, Icon: CopyIcon },
     { label: 'Delete selected', disabled: !hasSelection, onClick: onDeleteSelected, Icon: TrashIcon },

@@ -9,6 +9,8 @@ export function useKeyboardShortcuts({
   onDeleteSelected,
   onSelectTool,
   onInsertImage,
+  onOpenIconPicker,
+  onToggleToolLock,
   onZoomBy,
   onResetView,
 }) {
@@ -90,6 +92,16 @@ export function useKeyboardShortcuts({
       if (mod || event.altKey || event.shiftKey) return
 
       const key = event.key.toUpperCase()
+      if (key === 'Q') {
+        event.preventDefault()
+        onToggleToolLock?.()
+        return
+      }
+      if (key === 'I') {
+        event.preventDefault()
+        onOpenIconPicker?.()
+        return
+      }
       if (key === 'U') {
         onSelectTool('laser')
         return
@@ -106,6 +118,8 @@ export function useKeyboardShortcuts({
     onDeleteSelected,
     onDuplicateSelected,
     onInsertImage,
+    onOpenIconPicker,
+    onToggleToolLock,
     onRedo,
     onResetView,
     onSelectTool,

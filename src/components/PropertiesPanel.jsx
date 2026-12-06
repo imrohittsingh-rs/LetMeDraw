@@ -58,7 +58,7 @@ export function PropertiesPanel({
 
       {hasSelection && (
         <section>
-          <p className="text-[11px] font-normal text-[#1b1b1f] mb-1.5">
+          <p className="text-sm font-normal text-[#1b1b1f] mb-1.5">
             Actions
           </p>
           <div className="flex items-center gap-1.5">

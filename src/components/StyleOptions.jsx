@@ -115,7 +115,7 @@ export function StyleOptions({
           />
 
           <section>
-            <p className="text-[11px] font-normal text-[#1b1b1f] mb-1.5">
+            <p className="text-sm font-normal text-[#1b1b1f] mb-1.5">
               Font style
             </p>
             <div className="flex items-center gap-2">
@@ -246,7 +246,7 @@ export function StyleOptions({
             className="opacity-slider absolute inset-0 bg-transparent"
           />
         </div>
-        <div className="flex items-center justify-between text-[11px] text-[#495057] mt-1 tabular-nums">
+        <div className="flex items-center justify-between text-sm text-[#495057] mt-1 tabular-nums">
           <span>0</span>
           <span>100</span>
         </div>

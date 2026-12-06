@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { BottomControls } from './components/BottomControls'
+import { IconPicker } from './components/IconPicker'
 import { MobileControls } from './components/MobileControls'
 import { PropertiesPanel } from './components/PropertiesPanel'
 import { TopMenu } from './components/TopMenu'
@@ -47,6 +48,8 @@ export function App() {
   const [activeTool, setActiveTool] = useState('pen')
   const [defaultStyle, setDefaultStyle] = useState(DEFAULT_STYLE)
   const [showGrid, setShowGrid] = useState(false)
+  const [iconPickerOpen, setIconPickerOpen] = useState(false)
+  const [toolLocked, setToolLocked] = useState(false)
 
   const [elements, setElements] = useState([]) // Current canvas elements
   const [selectedId, setSelectedId] = useState(null)
@@ -262,6 +265,35 @@ export function App() {
     imageInputRef.current?.click()
   }, [])
 
+  const insertVisualElement = useCallback(
+    (src, width, height) => {
+      const leftOffset = window.innerWidth >= 640 && showProperties ? 238 : 0
+      const topOffset = 74
+      const cx =
+        (leftOffset + (window.innerWidth - leftOffset) / 2 - pan.x) / zoom
+      const cy =
+        (topOffset + (window.innerHeight - topOffset) / 2 - pan.y) / zoom
+
+      const imageEl = {
+        id: crypto.randomUUID(),
+        type: 'image',
+        x: cx - width / 2,
+        y: cy - height / 2,
+        width,
+        height,
+        angle: 0,
+        src,
+        opacity: 100,
+        seed: Math.floor(Math.random() * 100000),
+      }
+
+      commitElements([...elements, imageEl])
+      setActiveTool('select')
+      setSelectedId(imageEl.id)
+    },
+    [commitElements, elements, pan.x, pan.y, showProperties, zoom],
+  )
+
   const handleImageFileChange = useCallback(
     (event) => {
       const file = event.target.files?.[0]
@@ -281,38 +313,29 @@ export function App() {
           const scale = Math.min(1, maxDim / Math.max(natW, natH))
           const width = Math.max(40, Math.round(natW * scale))
           const height = Math.max(40, Math.round(natH * scale))
-
-          const leftOffset =
-            window.innerWidth >= 640 && showProperties ? 238 : 0
-          const topOffset = 74
-          const cx =
-            (leftOffset + (window.innerWidth - leftOffset) / 2 - pan.x) / zoom
-          const cy =
-            (topOffset + (window.innerHeight - topOffset) / 2 - pan.y) / zoom
-
-          const imageEl = {
-            id: crypto.randomUUID(),
-            type: 'image',
-            x: cx - width / 2,
-            y: cy - height / 2,
-            width,
-            height,
-            angle: 0,
-            src,
-            opacity: 100,
-            seed: Math.floor(Math.random() * 100000),
-          }
-
-          commitElements([...elements, imageEl])
-          setActiveTool('select')
-          setSelectedId(imageEl.id)
+          insertVisualElement(src, width, height)
         }
         img.src = src
       }
       reader.readAsDataURL(file)
     },
-    [commitElements, elements, pan.x, pan.y, showProperties, zoom],
+    [insertVisualElement],
   )
+
+  const handleOpenIconPicker = useCallback(() => {
+    setIconPickerOpen((prev) => !prev)
+  }, [])
+
+  const handleSelectIcon = useCallback(
+    ({ src, width, height }) => {
+      insertVisualElement(src, width, height)
+    },
+    [insertVisualElement],
+  )
+
+  const handleToggleToolLock = useCallback(() => {
+    setToolLocked((prev) => !prev)
+  }, [])
 
   useKeyboardShortcuts({
     selectedId,
@@ -322,6 +345,8 @@ export function App() {
     onDeleteSelected: handleDeleteSelected,
     onSelectTool: handleSelectTool,
     onInsertImage: handleInsertImage,
+    onOpenIconPicker: handleOpenIconPicker,
+    onToggleToolLock: handleToggleToolLock,
     onZoomBy: handleZoomBy,
     onResetView: handleResetView,
   })
@@ -347,11 +372,21 @@ export function App() {
       <TopToolbar
         activeTool={activeTool}
         hasSelection={Boolean(selectedElement)}
+        toolLocked={toolLocked}
         onSelectTool={handleSelectTool}
+        onToggleToolLock={handleToggleToolLock}
         onInsertImage={handleInsertImage}
+        onOpenIconPicker={handleOpenIconPicker}
         onDuplicateSelected={handleDuplicateSelected}
         onDeleteSelected={handleDeleteSelected}
         onClearCanvas={handleClearCanvas}
+      />
+
+      <IconPicker
+        isOpen={iconPickerOpen}
+        strokeColor={activeStyleProps.strokeColor}
+        onClose={() => setIconPickerOpen(false)}
+        onSelectIcon={handleSelectIcon}
       />
 
       {showProperties && (
@@ -383,6 +418,7 @@ export function App() {
         onPanChange={setPan}
         onZoomChange={setZoom}
         onAutoSwitchToSelect={(newId) => {
+          if (toolLocked) return
           setActiveTool('select')
           setSelectedId(newId)
         }}
@@ -405,11 +441,14 @@ export function App() {
         isTextMode={isTextMode}
         isArrowMode={isArrowMode}
         isLineMode={isLineMode}
+        toolLocked={toolLocked}
         styleProps={activeStyleProps}
         canUndo={canUndo}
         canRedo={canRedo}
         onSelectTool={handleSelectTool}
+        onToggleToolLock={handleToggleToolLock}
         onInsertImage={handleInsertImage}
+        onOpenIconPicker={handleOpenIconPicker}
         onUpdateStyle={handleUpdateStyle}
         onLayerAction={handleLayerAction}
         onUndo={handleUndo}

@@ -60,7 +60,7 @@ export function TopMenu({
               <GridIcon size={15} aria-hidden="true" />
               <span>Show grid</span>
             </span>
-            <span className="text-[11px] text-[#6b7280]">
+            <span className="text-sm text-[#6b7280]">
               {showGrid ? 'On' : 'Off'}
             </span>
           </button>
