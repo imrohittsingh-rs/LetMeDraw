@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { TOP_TOOLS } from '../constants/canvasDefaults'
 import {
   CopyIcon,
+  ImageIcon,
+  LaserIcon,
   MoreVerticalIcon,
   ToolIcon,
   TrashIcon,
@@ -12,6 +14,7 @@ export function TopToolbar({
   activeTool,
   hasSelection,
   onSelectTool,
+  onInsertImage,
   onDuplicateSelected,
   onDeleteSelected,
   onClearCanvas,
@@ -67,17 +70,80 @@ export function TopToolbar({
         <div ref={moreRef} className="relative shrink-0">
           <button
             type="button"
-            aria-label="More options"
+            aria-label={activeTool === 'laser' ? 'Laser pointer (More options)' : 'More options'}
             aria-expanded={moreOpen}
             onClick={() => setMoreOpen((prev) => !prev)}
-            className="group relative w-8 h-9 rounded-lg flex items-center justify-center text-[#1b1b1f] hover:bg-[#f3f3fa] transition-colors cursor-pointer"
+            className={`group relative w-9 h-9 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
+              activeTool === 'laser'
+                ? 'bg-[#e0dfff] text-[#030064]'
+                : 'text-[#1b1b1f] hover:bg-[#f3f3fa]'
+            }`}
           >
-            <MoreVerticalIcon size={16} aria-hidden="true" />
-            {!moreOpen && <TooltipBadge label="More options" align="right" />}
+            {activeTool === 'laser' ? (
+              <>
+                <LaserIcon size={17} aria-hidden="true" />
+                <span className="absolute bottom-0.5 right-1 text-[9px] font-medium leading-none pointer-events-none text-[#5b57d1]">
+                  U
+                </span>
+              </>
+            ) : (
+              <MoreVerticalIcon size={16} aria-hidden="true" />
+            )}
+            {!moreOpen && (
+              <TooltipBadge
+                label={activeTool === 'laser' ? 'Laser pointer (U)' : 'More options'}
+                align="right"
+              />
+            )}
           </button>
 
           {moreOpen && (
-            <div className="fixed top-16 right-4 sm:right-auto sm:left-1/2 sm:translate-x-48 z-40 w-48 bg-white rounded-xl border border-black/8 shadow-[0_6px_20px_rgba(0,0,0,0.09)] p-1.5 text-xs text-[#1b1b1f]">
+            <div className="fixed top-16 right-4 sm:right-auto sm:left-1/2 sm:translate-x-48 z-40 w-56 bg-white rounded-xl border border-black/8 shadow-[0_6px_20px_rgba(0,0,0,0.09)] p-1.5 text-xs text-[#1b1b1f]">
+              <button
+                type="button"
+                onClick={() => {
+                  onInsertImage()
+                  setMoreOpen(false)
+                }}
+                className="w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-lg hover:bg-[#f3f3f8] transition-colors cursor-pointer text-left"
+              >
+                <span className="flex items-center gap-2.5">
+                  <ImageIcon size={15} aria-hidden="true" />
+                  <span>Insert image</span>
+                </span>
+                <span className="text-[10px] text-[#868e96] font-medium">
+                  Shift+I
+                </span>
+              </button>
+
+              <button
+                type="button"
+                aria-pressed={activeTool === 'laser'}
+                onClick={() => {
+                  onSelectTool('laser')
+                  setMoreOpen(false)
+                }}
+                className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-lg transition-colors cursor-pointer text-left ${
+                  activeTool === 'laser'
+                    ? 'bg-[#e0dfff] text-[#030064]'
+                    : 'hover:bg-[#f3f3f8]'
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <LaserIcon size={15} aria-hidden="true" />
+                  <span>Laser pointer</span>
+                </span>
+                <span
+                  className={`text-[10px] font-medium ${
+                    activeTool === 'laser' ? 'text-[#5b57d1]' : 'text-[#868e96]'
+                  }`}
+                >
+                  U
+                </span>
+              </button>
+
+              <div className="my-1 h-px bg-[#ececf2]" />
+
               <button
                 type="button"
                 disabled={!hasSelection}

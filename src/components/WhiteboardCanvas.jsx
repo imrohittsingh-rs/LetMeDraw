@@ -32,6 +32,8 @@ export function WhiteboardCanvas({
     spacePressed,
     isPanning,
     hoverCursor,
+    laserSegments,
+    laserTip,
     setTextDraft,
     setNoteDraft,
     commitTextDraft,
@@ -39,6 +41,7 @@ export function WhiteboardCanvas({
     handlePointerDown,
     handlePointerMove,
     handlePointerUp,
+    handlePointerLeave,
     handleDoubleClick,
   } = useCanvasInteractions({
     canvasRef,
@@ -186,10 +189,37 @@ export function WhiteboardCanvas({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
+        onPointerLeave={handlePointerLeave}
         onDoubleClick={handleDoubleClick}
         style={selectCursorStyle}
         className={`block w-full h-full touch-none ${cursorClass}`}
       />
+
+      {(laserSegments.length > 0 || (activeTool === 'laser' && laserTip)) && (
+        <svg
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 w-full h-full z-20"
+        >
+          <g transform={`translate(${pan.x}, ${pan.y}) scale(${zoom})`}>
+            {laserSegments.map((seg) => (
+              <path
+                key={seg.id}
+                d={seg.d}
+                vectorEffect="non-scaling-stroke"
+                className="laser-trail"
+              />
+            ))}
+          </g>
+          {activeTool === 'laser' && laserTip && (
+            <circle
+              cx={laserTip.x * zoom + pan.x}
+              cy={laserTip.y * zoom + pan.y}
+              r={3.5}
+              className="laser-dot"
+            />
+          )}
+        </svg>
+      )}
 
       <InlineEditors
         textDraft={textDraft}

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   createShapeDraft,
   finalizeNoteDraft,
@@ -56,6 +56,17 @@ export function useCanvasInteractions({
   const [draftElement, setDraftElement] = useState(null)
   const [isPanning, setIsPanning] = useState(false)
   const [hoverCursor, setHoverCursor] = useState(null)
+  const [laserSegments, setLaserSegments] = useState([])
+  const [laserTip, setLaserTip] = useState(null)
+
+  useEffect(() => {
+    if (laserSegments.length === 0) return
+    const timer = setInterval(() => {
+      const cutoff = Date.now() - 900
+      setLaserSegments((prev) => prev.filter((seg) => seg.createdAt > cutoff))
+    }, 100)
+    return () => clearInterval(timer)
+  }, [laserSegments.length])
 
   const {
     textInputRef,
@@ -110,6 +121,17 @@ export function useCanvasInteractions({
     }
 
     if (event.pointerType === 'mouse' && event.button !== 0) return
+
+    if (activeTool === 'laser') {
+      canvas.setPointerCapture(event.pointerId)
+      setLaserTip({ x: wx, y: wy })
+      interactionRef.current = {
+        mode: 'laser',
+        pts: [{ x: wx, y: wy }],
+        lastMid: { x: wx, y: wy },
+      }
+      return
+    }
 
     if (activeTool === 'text') {
       const existing = [...elements]
@@ -202,7 +224,10 @@ export function useCanvasInteractions({
   const handlePointerMove = (event) => {
     const interaction = interactionRef.current
     if (!interaction) {
-      if (activeTool === 'select' && !spacePressed && canvasRef.current) {
+      if (activeTool === 'laser' && !spacePressed && canvasRef.current) {
+        const { x: wx, y: wy } = screenToWorld(event.clientX, event.clientY)
+        setLaserTip({ x: wx, y: wy })
+      } else if (activeTool === 'select' && !spacePressed && canvasRef.current) {
         const { x: wx, y: wy } = screenToWorld(event.clientX, event.clientY)
         const currentSelected = elements.find((el) => el.id === selectedId)
         const handle = currentSelected
@@ -229,6 +254,38 @@ export function useCanvasInteractions({
     }
 
     const { x: wx, y: wy } = screenToWorld(event.clientX, event.clientY)
+
+    if (interaction.mode === 'laser') {
+      const samples = event.nativeEvent?.getCoalescedEvents?.() ?? [event]
+      const minStep = 2 / Math.max(0.25, zoom)
+      const added = []
+      const now = Date.now()
+
+      for (const sample of samples) {
+        const pt = screenToWorld(sample.clientX, sample.clientY)
+        const prev = interaction.pts[interaction.pts.length - 1]
+        if (Math.hypot(pt.x - prev.x, pt.y - prev.y) < minStep) continue
+
+        const nextMid = {
+          x: (prev.x + pt.x) / 2,
+          y: (prev.y + pt.y) / 2,
+        }
+        const d =
+          interaction.pts.length === 1
+            ? `M ${prev.x} ${prev.y} L ${nextMid.x} ${nextMid.y}`
+            : `M ${interaction.lastMid.x} ${interaction.lastMid.y} Q ${prev.x} ${prev.y} ${nextMid.x} ${nextMid.y}`
+
+        added.push({ id: crypto.randomUUID(), d, createdAt: now })
+        interaction.lastMid = nextMid
+        interaction.pts.push({ x: pt.x, y: pt.y })
+      }
+
+      setLaserTip({ x: wx, y: wy })
+      if (added.length > 0) {
+        setLaserSegments((prev) => [...prev, ...added])
+      }
+      return
+    }
 
     if (interaction.mode === 'erase') {
       const hitIndex = [...interaction.working]
@@ -301,6 +358,17 @@ export function useCanvasInteractions({
     interactionRef.current = null
 
     if (interaction.mode === 'pan') return setIsPanning(false)
+    if (interaction.mode === 'laser') {
+      if (interaction.pts.length >= 2) {
+        const last = interaction.pts[interaction.pts.length - 1]
+        const d = `M ${interaction.lastMid.x} ${interaction.lastMid.y} L ${last.x} ${last.y}`
+        setLaserSegments((prev) => [
+          ...prev,
+          { id: crypto.randomUUID(), d, createdAt: Date.now() },
+        ])
+      }
+      return
+    }
     if (interaction.mode === 'erase') {
       if (interaction.erased) onCommitElements(interaction.working)
       return
@@ -360,6 +428,10 @@ export function useCanvasInteractions({
     setTextDraft({ wx, wy, value: '' })
   }
 
+  const handlePointerLeave = () => {
+    if (activeTool === 'laser') setLaserTip(null)
+  }
+
   return {
     textInputRef,
     noteInputRef,
@@ -369,6 +441,8 @@ export function useCanvasInteractions({
     spacePressed,
     isPanning,
     hoverCursor,
+    laserSegments,
+    laserTip,
     setTextDraft,
     setNoteDraft,
     commitTextDraft,
@@ -376,6 +450,7 @@ export function useCanvasInteractions({
     handlePointerDown,
     handlePointerMove,
     handlePointerUp,
+    handlePointerLeave,
     handleDoubleClick,
   }
 }

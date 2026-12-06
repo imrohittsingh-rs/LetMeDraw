@@ -68,3 +68,47 @@
 .cursor-pen {
   cursor: url("/cursors/pen.svg") 3 21, crosshair;
 }
+
+@keyframes laser-fade {
+  0% {
+    opacity: 1;
+    stroke-width: 5.5px;
+  }
+  60% {
+    opacity: 0.92;
+    stroke-width: 4px;
+  }
+  100% {
+    opacity: 0;
+    stroke-width: 0.5px;
+  }
+}
+
+@keyframes laser-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.18);
+    opacity: 0.8;
+  }
+}
+
+.laser-trail {
+  stroke: #ff0000;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  shape-rendering: geometricPrecision;
+  animation: laser-fade 0.85s ease-out forwards;
+}
+
+.laser-dot {
+  fill: #ff0000;
+  transform-box: fill-box;
+  transform-origin: center;
+  shape-rendering: geometricPrecision;
+  animation: laser-pulse 1s ease-in-out infinite;
+}

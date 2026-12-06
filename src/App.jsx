@@ -14,6 +14,7 @@ import { measureTextBox } from './utils/textUtils'
 
 export function App() {
   const canvasApiRef = useRef(null)
+  const imageInputRef = useRef(null)
 
   const [activeTool, setActiveTool] = useState('pen')
   const [defaultStyle, setDefaultStyle] = useState(DEFAULT_STYLE)
@@ -233,6 +234,62 @@ export function App() {
     }
   }, [])
 
+  const handleInsertImage = useCallback(() => {
+    imageInputRef.current?.click()
+  }, [])
+
+  const handleImageFileChange = useCallback(
+    (event) => {
+      const file = event.target.files?.[0]
+      event.target.value = ''
+      if (!file) return
+
+      const reader = new FileReader()
+      reader.onload = () => {
+        const src = typeof reader.result === 'string' ? reader.result : null
+        if (!src) return
+
+        const img = new Image()
+        img.onload = () => {
+          const maxDim = 360
+          const natW = img.naturalWidth || 280
+          const natH = img.naturalHeight || 200
+          const scale = Math.min(1, maxDim / Math.max(natW, natH))
+          const width = Math.max(40, Math.round(natW * scale))
+          const height = Math.max(40, Math.round(natH * scale))
+
+          const leftOffset =
+            window.innerWidth >= 640 && showProperties ? 238 : 0
+          const topOffset = 74
+          const cx =
+            (leftOffset + (window.innerWidth - leftOffset) / 2 - pan.x) / zoom
+          const cy =
+            (topOffset + (window.innerHeight - topOffset) / 2 - pan.y) / zoom
+
+          const imageEl = {
+            id: crypto.randomUUID(),
+            type: 'image',
+            x: cx - width / 2,
+            y: cy - height / 2,
+            width,
+            height,
+            angle: 0,
+            src,
+            opacity: 100,
+            seed: Math.floor(Math.random() * 100000),
+          }
+
+          commitElements([...elements, imageEl])
+          setActiveTool('select')
+          setSelectedId(imageEl.id)
+        }
+        img.src = src
+      }
+      reader.readAsDataURL(file)
+    },
+    [commitElements, elements, pan.x, pan.y, showProperties, zoom],
+  )
+
   useKeyboardShortcuts({
     selectedId,
     onUndo: handleUndo,
@@ -240,6 +297,7 @@ export function App() {
     onDuplicateSelected: handleDuplicateSelected,
     onDeleteSelected: handleDeleteSelected,
     onSelectTool: handleSelectTool,
+    onInsertImage: handleInsertImage,
     onZoomBy: handleZoomBy,
     onResetView: handleResetView,
   })
@@ -254,10 +312,19 @@ export function App() {
         onClearCanvas={handleClearCanvas}
       />
 
+      <input
+        ref={imageInputRef}
+        type="file"
+        accept="image/*"
+        onChange={handleImageFileChange}
+        className="hidden"
+      />
+
       <TopToolbar
         activeTool={activeTool}
         hasSelection={Boolean(selectedElement)}
         onSelectTool={handleSelectTool}
+        onInsertImage={handleInsertImage}
         onDuplicateSelected={handleDuplicateSelected}
         onDeleteSelected={handleDeleteSelected}
         onClearCanvas={handleClearCanvas}
@@ -314,6 +381,7 @@ export function App() {
         canUndo={canUndo}
         canRedo={canRedo}
         onSelectTool={handleSelectTool}
+        onInsertImage={handleInsertImage}
         onUpdateStyle={handleUpdateStyle}
         onLayerAction={handleLayerAction}
         onUndo={handleUndo}

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { BACKGROUND_COLORS, STROKE_COLORS } from '../constants/canvasDefaults'
 import {
   CopyIcon,
+  ImageIcon,
+  LaserIcon,
   MoreVerticalIcon,
   RedoIcon,
   ScribbleIcon,
@@ -122,6 +124,7 @@ export function MobileControls({
   canUndo,
   canRedo,
   onSelectTool,
+  onInsertImage,
   onUpdateStyle,
   onLayerAction,
   onUndo,
@@ -196,9 +199,16 @@ export function MobileControls({
   ]
 
   const moreItems = [
-    { label: 'Duplicate selected', disabled: !hasSelection, onClick: onDuplicateSelected, Icon: CopyIcon },
+    { label: 'Insert image', onClick: onInsertImage, Icon: ImageIcon },
+    {
+      label: 'Laser pointer',
+      active: activeTool === 'laser',
+      onClick: () => handleSelectTool('laser'),
+      Icon: LaserIcon,
+    },
+    { label: 'Duplicate selected', divider: true, disabled: !hasSelection, onClick: onDuplicateSelected, Icon: CopyIcon },
     { label: 'Delete selected', disabled: !hasSelection, onClick: onDeleteSelected, Icon: TrashIcon },
-    { label: 'Clear canvas', danger: true, onClick: onClearCanvas, Icon: TrashIcon },
+    { label: 'Clear canvas', divider: true, danger: true, onClick: onClearCanvas, Icon: TrashIcon },
   ]
 
   return (
@@ -350,23 +360,27 @@ export function MobileControls({
 
           <button
             type="button"
-            aria-label="More options"
+            aria-label={activeTool === 'laser' ? 'Laser pointer (More options)' : 'More options'}
             aria-expanded={visiblePopover === 'more'}
             onClick={() => togglePopover('more')}
             className={`${BTN_BAR} ${
-              visiblePopover === 'more'
+              visiblePopover === 'more' || activeTool === 'laser'
                 ? 'bg-[#e0dfff] text-[#030064]'
                 : 'text-[#1b1b1f] hover:bg-[#f3f3fa]'
             }`}
           >
-            <MoreVerticalIcon size={17} aria-hidden="true" />
+            {activeTool === 'laser' ? (
+              <LaserIcon size={17} aria-hidden="true" />
+            ) : (
+              <MoreVerticalIcon size={17} aria-hidden="true" />
+            )}
           </button>
 
           {visiblePopover === 'more' && (
             <div className="absolute bottom-full right-0 mb-2.5 z-40 w-48 bg-white rounded-xl border border-black/8 shadow-[0_6px_20px_rgba(0,0,0,0.12)] p-1.5 text-xs text-[#1b1b1f]">
               {moreItems.map((item) => (
                 <div key={item.label}>
-                  {item.danger && <div className="my-1 h-px bg-[#ececf2]" />}
+                  {item.divider && <div className="my-1 h-px bg-[#ececf2]" />}
                   <button
                     type="button"
                     disabled={item.disabled}
@@ -377,7 +391,9 @@ export function MobileControls({
                     className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition-colors cursor-pointer text-left ${
                       item.danger
                         ? 'text-[#e03131] hover:bg-[#fff5f5]'
-                        : 'hover:bg-[#f3f3f8] disabled:opacity-40 disabled:pointer-events-none'
+                        : item.active
+                          ? 'bg-[#e0dfff] text-[#030064]'
+                          : 'hover:bg-[#f3f3f8] disabled:opacity-40 disabled:pointer-events-none'
                     }`}
                   >
                     <item.Icon size={15} aria-hidden="true" />
