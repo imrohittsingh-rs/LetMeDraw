@@ -207,9 +207,61 @@ function repositionForRotation(initialBounds, newLocalX, newLocalY, newW, newH, 
   }
 }
 
+function resizeProportionalBox(initialBounds, handle, angle, local) {
+  const initW = Math.max(1, initialBounds.width)
+  const initH = Math.max(1, initialBounds.height)
+  const minScale = Math.min(1, Math.max(12 / initW, 12 / initH))
+
+  const hasX = handle.includes('e') || handle.includes('w')
+  const hasY = handle.includes('n') || handle.includes('s')
+
+  const rawW = handle.includes('e')
+    ? local.x - initialBounds.x
+    : handle.includes('w')
+      ? initialBounds.x + initW - local.x
+      : initW
+  const rawH = handle.includes('s')
+    ? local.y - initialBounds.y
+    : handle.includes('n')
+      ? initialBounds.y + initH - local.y
+      : initH
+
+  const rawScale =
+    hasX && hasY
+      ? Math.max(rawW / initW, rawH / initH)
+      : hasX
+        ? rawW / initW
+        : rawH / initH
+  const scale = Math.max(minScale, rawScale)
+
+  const width = initW * scale
+  const height = initH * scale
+
+  const localX = handle.includes('w')
+    ? initialBounds.x + initW - width
+    : handle.includes('e')
+      ? initialBounds.x
+      : initialBounds.x + (initW - width) / 2
+  const localY = handle.includes('n')
+    ? initialBounds.y + initH - height
+    : handle.includes('s')
+      ? initialBounds.y
+      : initialBounds.y + (initH - height) / 2
+
+  const pos = repositionForRotation(initialBounds, localX, localY, width, height, angle)
+  return { x: pos.x, y: pos.y, width, height }
+}
+
 export function resizeElementTo({ initialBounds, handle, initialEl }, wx, wy) {
   const angle = initialEl.angle || 0
   const local = toLocalPoint(initialEl, wx, wy)
+
+  if (initialEl.isIcon) {
+    return {
+      ...initialEl,
+      ...resizeProportionalBox(initialBounds, handle, angle, local),
+    }
+  }
 
   if (initialEl.type === 'text') {
     const initW = Math.max(1, initialBounds.width)
