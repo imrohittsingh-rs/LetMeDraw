@@ -8,6 +8,7 @@ import {
   traceDiamond,
   traceEllipse,
   traceRoundedRect,
+  traceTriangle,
   wrapTextLines,
 } from './sketchPrimitives'
 
@@ -97,6 +98,38 @@ export function renderElement(ctx, el, imageCache, editingId = null) {
       drawSketchyLine(ctx, cx, y + height, x, cy, sloppiness, rng)
       drawSketchyLine(ctx, x, cy, cx, y, sloppiness, rng)
     }
+  } else if (el.type === 'triangle') {
+    const trace = () => traceTriangle(ctx, x, y, width, height, isRound)
+    drawFillPattern(
+      ctx,
+      bounds,
+      el.fillStyle,
+      el.backgroundColor,
+      trace,
+      rng,
+      sloppiness,
+    )
+
+    if (sloppiness === 0 || isRound) {
+      const passes = sloppiness === 2 ? 2 : 1
+      for (let i = 0; i < passes; i++) {
+        const j = sloppiness * 1.1
+        traceTriangle(
+          ctx,
+          x + (rng() - 0.5) * j,
+          y + (rng() - 0.5) * j,
+          width + (rng() - 0.5) * j,
+          height + (rng() - 0.5) * j,
+          isRound,
+        )
+        ctx.stroke()
+      }
+    } else {
+      const topX = x + width / 2
+      drawSketchyLine(ctx, topX, y, x + width, y + height, sloppiness, rng)
+      drawSketchyLine(ctx, x + width, y + height, x, y + height, sloppiness, rng)
+      drawSketchyLine(ctx, x, y + height, topX, y, sloppiness, rng)
+    }
   } else if (el.type === 'circle') {
     const trace = () => traceEllipse(ctx, x, y, width, height)
     drawFillPattern(
@@ -171,7 +204,29 @@ export function renderElement(ctx, el, imageCache, editingId = null) {
   } else if (el.type === 'text' && el.text && el.id !== editingId) {
     const fontSize = el.fontSize || 20
     const align = el.textAlign || 'left'
-    const lineHeight = fontSize * 1.3
+    const lineHeight = fontSize * 1.2
+    const lines = el.text.split('\n')
+
+    if (el.backgroundColor && el.backgroundColor !== 'transparent') {
+      const padX = 6
+      const padTop = 2
+      const padBottom = 1
+      const textHeight =
+        lines.length > 1
+          ? (lines.length - 1) * lineHeight + fontSize * 1.02
+          : fontSize * 1.02
+      traceRoundedRect(
+        ctx,
+        x - padX,
+        y - padTop,
+        bounds.width + padX * 2,
+        textHeight + padTop + padBottom,
+        6,
+      )
+      ctx.fillStyle = el.backgroundColor
+      ctx.fill()
+    }
+
     const xAnchor =
       align === 'center'
         ? el.x + bounds.width / 2
@@ -183,7 +238,7 @@ export function renderElement(ctx, el, imageCache, editingId = null) {
     ctx.textBaseline = 'top'
     ctx.textAlign = align
     ctx.fillStyle = el.strokeColor || '#1e1e1e'
-    el.text.split('\n').forEach((line, index) => {
+    lines.forEach((line, index) => {
       ctx.fillText(line, xAnchor, el.y + index * lineHeight)
     })
   } else if (el.type === 'note') {

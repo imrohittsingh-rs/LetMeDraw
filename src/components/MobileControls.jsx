@@ -15,6 +15,7 @@ import { StyleOptions } from './StyleOptions'
 const SHAPE_TOOLS = [
   { id: 'rectangle', label: 'Rectangle' },
   { id: 'diamond', label: 'Diamond' },
+  { id: 'triangle', label: 'Triangle' },
   { id: 'circle', label: 'Ellipse' },
 ]
 
@@ -141,9 +142,7 @@ export function MobileControls({
   const visiblePopover =
     !showProperties && ['stroke', 'background', 'style'].includes(activePopover)
       ? null
-      : isTextMode && activePopover === 'background'
-        ? null
-        : activePopover
+      : activePopover
 
   useEffect(() => {
     if (!visiblePopover) return
@@ -177,9 +176,7 @@ export function MobileControls({
       ? 'left-3'
       : visiblePopover === 'background'
         ? 'left-[48px]'
-        : isTextMode
-          ? 'left-[48px]'
-          : 'left-[84px]'
+        : 'left-[84px]'
 
   const toolbarItems = [
     { id: 'hand', label: 'Hand (Pan)', toolId: 'hand', active: activeTool === 'hand' },
@@ -228,18 +225,16 @@ export function MobileControls({
                 />
               </button>
 
-              {!isTextMode && (
-                <button
-                  type="button"
-                  aria-label="Background color"
-                  aria-expanded={visiblePopover === 'background'}
-                  onClick={() => togglePopover('background')}
-                  className={`${BTN_SM} border border-black/15 shadow-[0_1px_3px_rgba(0,0,0,0.06)] active:scale-95 ${
-                    backgroundColor === 'transparent' ? 'bg-checkerboard' : ''
-                  } ${visiblePopover === 'background' ? 'ring-2 ring-[#5b57d1] ring-offset-1' : ''}`}
-                  style={backgroundColor === 'transparent' ? undefined : { backgroundColor }}
-                />
-              )}
+              <button
+                type="button"
+                aria-label="Background color"
+                aria-expanded={visiblePopover === 'background'}
+                onClick={() => togglePopover('background')}
+                className={`${BTN_SM} border border-black/15 shadow-[0_1px_3px_rgba(0,0,0,0.06)] active:scale-95 ${
+                  backgroundColor === 'transparent' ? 'bg-checkerboard' : ''
+                } ${visiblePopover === 'background' ? 'ring-2 ring-[#5b57d1] ring-offset-1' : ''}`}
+                style={backgroundColor === 'transparent' ? undefined : { backgroundColor }}
+              />
 
               <button
                 type="button"
@@ -313,7 +308,7 @@ export function MobileControls({
 
       {/* Floating Shape / Connector Sub-toolbar */}
       {subToolbarTools && (
-        <div className="fixed bottom-[66px] left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 bg-white rounded-xl border border-black/8 shadow-[0_2px_10px_rgba(0,0,0,0.09),0_0_1px_rgba(0,0,0,0.06)] p-1">
+        <div className="fixed bottom-[108px] min-[410px]:bottom-[66px] left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 bg-white rounded-xl border border-black/8 shadow-[0_2px_10px_rgba(0,0,0,0.09),0_0_1px_rgba(0,0,0,0.06)] p-1">
           {subToolbarTools.map((tool) => {
             const active = activeTool === tool.id
             return (

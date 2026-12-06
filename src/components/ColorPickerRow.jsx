@@ -1,6 +1,6 @@
 import TooltipBadge from './ToolTip'
 
-export function ColorSwatchRow({
+export function ColorPickerRow({
   label,
   swatches,
   value,

@@ -30,7 +30,7 @@ export function buildCanvasFont({
 
 export function measureTextBox(text = '', style = {}) {
   const fontSize = style.fontSize || 20
-  const lineHeight = fontSize * 1.3
+  const lineHeight = fontSize * 1.2
   const lines = (text || '').split('\n')
   const ctx = getMeasureContext()
 
@@ -46,9 +46,15 @@ export function measureTextBox(text = '', style = {}) {
     maxWidth = maxChars * fontSize * 0.62
   }
 
+  const lastLineHeight = fontSize * 1.02
+  const height =
+    lines.length > 1
+      ? (lines.length - 1) * lineHeight + lastLineHeight
+      : lastLineHeight
+
   return {
     width: Math.max(24, Math.ceil(maxWidth) + 4),
-    height: Math.max(lineHeight, Math.ceil(lines.length * lineHeight)),
+    height: Math.max(lastLineHeight, Math.ceil(height)),
     lineHeight,
   }
 }

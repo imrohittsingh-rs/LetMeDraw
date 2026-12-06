@@ -3,6 +3,7 @@ export const TOP_TOOLS = [
   { id: 'select', label: 'Selection', shortcut: 'V', showShortcut: true },
   { id: 'rectangle', label: 'Rectangle', shortcut: 'R', showShortcut: true },
   { id: 'diamond', label: 'Diamond', shortcut: 'D', showShortcut: true },
+  { id: 'triangle', label: 'Triangle', shortcut: 'G', showShortcut: true },
   { id: 'circle', label: 'Ellipse', shortcut: 'O', showShortcut: true },
   { id: 'arrow', label: 'Arrow', shortcut: 'A', showShortcut: true },
   { id: 'line', label: 'Line', shortcut: 'L', showShortcut: true },
@@ -96,6 +97,7 @@ export const TEXT_ALIGNMENTS = [
 export const DEFAULT_STYLE = {
   strokeColor: '#1e1e1e',
   backgroundColor: '#ffc9c9',
+  textBackgroundColor: 'transparent',
   fillStyle: 'hachure',
   strokeWidth: 1.5,
   strokeStyle: 'solid',

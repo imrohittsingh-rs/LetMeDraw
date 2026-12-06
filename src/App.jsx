@@ -36,13 +36,27 @@ export function App() {
     [elements, selectedId],
   )
 
+  const isTextMode = selectedElement
+    ? selectedElement.type === 'text'
+    : activeTool === 'text'
+
   // memoize the active style props
   const activeStyleProps = useMemo(() => {
-    if (!selectedElement) return defaultStyle
+    if (!selectedElement) {
+      return {
+        ...defaultStyle,
+        backgroundColor: isTextMode
+          ? defaultStyle.textBackgroundColor
+          : defaultStyle.backgroundColor,
+      }
+    }
     return {
       strokeColor: selectedElement.strokeColor ?? defaultStyle.strokeColor,
       backgroundColor:
-        selectedElement.backgroundColor ?? defaultStyle.backgroundColor,
+        selectedElement.backgroundColor ??
+        (selectedElement.type === 'text'
+          ? defaultStyle.textBackgroundColor
+          : defaultStyle.backgroundColor),
       fillStyle: selectedElement.fillStyle ?? defaultStyle.fillStyle,
       strokeWidth: selectedElement.strokeWidth ?? defaultStyle.strokeWidth,
       strokeStyle: selectedElement.strokeStyle ?? defaultStyle.strokeStyle,
@@ -54,8 +68,9 @@ export function App() {
       fontWeight: selectedElement.fontWeight ?? defaultStyle.fontWeight,
       fontStyle: selectedElement.fontStyle ?? defaultStyle.fontStyle,
       textAlign: selectedElement.textAlign ?? defaultStyle.textAlign,
+      textBackgroundColor: defaultStyle.textBackgroundColor,
     }
-  }, [defaultStyle, selectedElement])
+  }, [defaultStyle, isTextMode, selectedElement])
 
   // Save current state to history and clear future history if necessary
   const commitElements = useCallback(
@@ -94,7 +109,13 @@ export function App() {
 
   const handleUpdateStyle = useCallback(
     (patch) => {
-      setDefaultStyle((prev) => ({ ...prev, ...patch }))
+      setDefaultStyle((prev) => {
+        if (isTextMode && 'backgroundColor' in patch) {
+          const { backgroundColor, ...rest } = patch
+          return { ...prev, ...rest, textBackgroundColor: backgroundColor }
+        }
+        return { ...prev, ...patch }
+      })
       if (!selectedId) return
       const nextElements = elements.map((el) => {
         if (el.id !== selectedId) return el
@@ -107,7 +128,7 @@ export function App() {
       })
       commitElements(nextElements)
     },
-    [commitElements, elements, selectedId],
+    [commitElements, elements, isTextMode, selectedId],
   )
 
   const handleLayerAction = useCallback(
@@ -163,15 +184,12 @@ export function App() {
     setSelectedId(null)
   }, [commitElements, elements.length])
 
-  const isTextMode = selectedElement
-    ? selectedElement.type === 'text'
-    : activeTool === 'text'
-
   const showProperties =
     Boolean(selectedElement) ||
     [
       'rectangle',
       'diamond',
+      'triangle',
       'circle',
       'arrow',
       'line',

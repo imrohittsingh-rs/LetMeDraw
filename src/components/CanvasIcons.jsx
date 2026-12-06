@@ -38,6 +38,8 @@ import {
   PiSquareFill,
   PiTextT,
   PiTextTFill,
+  PiTriangle,
+  PiTriangleFill,
 } from 'react-icons/pi'
 import {
   TbBorderCornerRounded,
@@ -85,6 +87,7 @@ export function ToolIcon({ toolId, active = false, size = 17, className }) {
     select: active ? BsCursorFill : BsCursor,
     rectangle: active ? PiSquareFill : PiSquare,
     diamond: active ? PiDiamondFill : PiDiamond,
+    triangle: active ? PiTriangleFill : PiTriangle,
     circle: active ? PiCircleFill : PiCircle,
     arrow: BsArrowRight,
     line: PiMinus,

@@ -1,6 +1,6 @@
 import { BACKGROUND_COLORS, STROKE_COLORS } from '../constants/canvasDefaults'
 import { CopyIcon, TrashIcon } from './CanvasIcons'
-import { ColorSwatchRow } from './ColorSwatchRow'
+import { ColorPickerRow } from './ColorPickerRow'
 import { StyleOptions } from './StyleOptions'
 import TooltipBadge from './ToolTip'
 
@@ -20,7 +20,7 @@ export function PropertiesPanel({
       aria-label="Shape properties"
       className="hidden sm:block fixed top-[74px] left-4 z-20 w-[206px] max-h-[calc(100dvh-132px)] overflow-y-auto min-[720px]:overflow-visible bg-white rounded-xl border border-black/6 shadow-[0_2px_10px_rgba(0,0,0,0.07),0_0_1px_rgba(0,0,0,0.06)] p-3.5 space-y-3"
     >
-      <ColorSwatchRow
+      <ColorPickerRow
         label="Stroke"
         swatches={STROKE_COLORS}
         value={strokeColor}
@@ -31,18 +31,16 @@ export function PropertiesPanel({
         ariaPrefix="Stroke color"
       />
 
-      {!isTextMode && (
-        <ColorSwatchRow
-          label="Background"
-          swatches={BACKGROUND_COLORS}
-          value={backgroundColor}
-          onChange={(hex) => onUpdateStyle({ backgroundColor: hex })}
-          pickerAriaLabel="Custom background color"
-          pickerTooltip="Custom background"
-          fallbackPickerValue="#ffc9c9"
-          ariaPrefix="Background color"
-        />
-      )}
+      <ColorPickerRow
+        label="Background"
+        swatches={BACKGROUND_COLORS}
+        value={backgroundColor}
+        onChange={(hex) => onUpdateStyle({ backgroundColor: hex })}
+        pickerAriaLabel="Custom background color"
+        pickerTooltip="Custom background"
+        fallbackPickerValue="#ffc9c9"
+        ariaPrefix="Background color"
+      />
 
       <StyleOptions
         styleProps={styleProps}

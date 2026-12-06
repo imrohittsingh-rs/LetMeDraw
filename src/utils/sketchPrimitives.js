@@ -36,30 +36,23 @@ export function traceRoundedRect(ctx, x, y, w, h, radius) {
   ctx.closePath()
 }
 
-export function traceDiamond(ctx, x, y, w, h, rounded) {
-  const cx = x + w / 2
-  const cy = y + h / 2
-  const pts = [
-    { x: cx, y },
-    { x: x + w, y: cy },
-    { x: cx, y: y + h },
-    { x, y: cy },
-  ]
+function tracePolygon(ctx, pts, minSize, rounded) {
   ctx.beginPath()
-  if (!rounded || Math.min(w, h) < 12) {
+  if (!rounded || minSize < 12) {
     ctx.moveTo(pts[0].x, pts[0].y)
-    ctx.lineTo(pts[1].x, pts[1].y)
-    ctx.lineTo(pts[2].x, pts[2].y)
-    ctx.lineTo(pts[3].x, pts[3].y)
+    for (let i = 1; i < pts.length; i++) {
+      ctx.lineTo(pts[i].x, pts[i].y)
+    }
     ctx.closePath()
     return
   }
 
   const ratio = 0.14
-  for (let i = 0; i < 4; i++) {
-    const prev = pts[(i + 3) % 4]
+  const n = pts.length
+  for (let i = 0; i < n; i++) {
+    const prev = pts[(i + n - 1) % n]
     const curr = pts[i]
-    const next = pts[(i + 1) % 4]
+    const next = pts[(i + 1) % n]
     const p1x = curr.x + (prev.x - curr.x) * ratio
     const p1y = curr.y + (prev.y - curr.y) * ratio
     const p2x = curr.x + (next.x - curr.x) * ratio
@@ -72,6 +65,35 @@ export function traceDiamond(ctx, x, y, w, h, rounded) {
     ctx.quadraticCurveTo(curr.x, curr.y, p2x, p2y)
   }
   ctx.closePath()
+}
+
+export function traceDiamond(ctx, x, y, w, h, rounded) {
+  const cx = x + w / 2
+  const cy = y + h / 2
+  tracePolygon(
+    ctx,
+    [
+      { x: cx, y },
+      { x: x + w, y: cy },
+      { x: cx, y: y + h },
+      { x, y: cy },
+    ],
+    Math.min(w, h),
+    rounded,
+  )
+}
+
+export function traceTriangle(ctx, x, y, w, h, rounded) {
+  tracePolygon(
+    ctx,
+    [
+      { x: x + w / 2, y },
+      { x: x + w, y: y + h },
+      { x, y: y + h },
+    ],
+    Math.min(w, h),
+    rounded,
+  )
 }
 
 export function traceEllipse(ctx, x, y, w, h) {

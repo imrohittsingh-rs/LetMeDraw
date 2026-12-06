@@ -45,8 +45,12 @@ export function InlineEditors({
             left: `${textDraft.wx * zoom + pan.x}px`,
             top: `${textDraft.wy * zoom + pan.y}px`,
             width: `${Math.max(120, measured.width + 18) * zoom}px`,
-            height: `${Math.max(textFontSize * 1.3 + 4, measured.height + 4) * zoom}px`,
+            height: `${Math.max(textFontSize * 1.15, measured.height + 2) * zoom}px`,
             color: activeTextStyle.strokeColor || '#1e1e1e',
+            backgroundColor:
+              (editingText
+                ? editingText.backgroundColor
+                : styleProps.textBackgroundColor) || 'transparent',
             opacity: (activeTextStyle.opacity ?? 100) / 100,
             fontSize: `${textFontSize * zoom}px`,
             fontFamily: getFontFamilyCss(activeTextStyle.fontFamily),
@@ -54,9 +58,9 @@ export function InlineEditors({
             fontStyle:
               activeTextStyle.fontStyle === 'italic' ? 'italic' : 'normal',
             textAlign: activeTextStyle.textAlign || 'left',
-            lineHeight: 1.3,
+            lineHeight: 1.2,
           }}
-          className="absolute z-30 bg-transparent border border-[#5b57d1]/50 rounded px-0.5 py-0 outline-none resize-none overflow-hidden"
+          className="absolute z-30 border border-[#5b57d1]/50 rounded px-0.5 py-0 outline-none resize-none overflow-hidden"
         />
       )}
 

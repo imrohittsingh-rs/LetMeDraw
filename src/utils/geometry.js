@@ -40,7 +40,7 @@ function pointToSegmentDist(px, py, x1, y1, x2, y2) {
 }
 
 export function hitTestResizeHandle(el, wx, wy) {
-  if (!el || el.type === 'pen' || el.type === 'text') return null
+  if (!el || el.type === 'pen') return null
   const bounds = getElementBounds(el)
   const pad = 6
   const sx = bounds.x - pad
@@ -55,10 +55,21 @@ export function hitTestResizeHandle(el, wx, wy) {
   ]
 
   for (const h of handles) {
-    if (Math.abs(wx - h.x) <= 7 && Math.abs(wy - h.y) <= 7) {
+    if (Math.abs(wx - h.x) <= 8 && Math.abs(wy - h.y) <= 8) {
       return h.id
     }
   }
+
+  const edgeTol = 5
+  if (wx >= sx && wx <= sx + sw) {
+    if (Math.abs(wy - sy) <= edgeTol) return 'n'
+    if (Math.abs(wy - (sy + sh)) <= edgeTol) return 's'
+  }
+  if (wy >= sy && wy <= sy + sh) {
+    if (Math.abs(wx - sx) <= edgeTol) return 'w'
+    if (Math.abs(wx - (sx + sw)) <= edgeTol) return 'e'
+  }
+
   return null
 }
 
