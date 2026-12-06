@@ -35,6 +35,12 @@ export const FILL_STYLES = [
   { id: 'solid', label: 'Solid' },
 ]
 
+export const ARROW_TYPES = [
+  { id: 'sharp', label: 'Sharp' },
+  { id: 'curved', label: 'Curved' },
+  { id: 'elbow', label: 'Elbow' },
+]
+
 export const STROKE_WIDTHS = [
   { id: 'thin', label: 'Thin', value: 1.5 },
   { id: 'medium', label: 'Medium', value: 3 },
@@ -99,6 +105,7 @@ export const DEFAULT_STYLE = {
   backgroundColor: '#ffc9c9',
   textBackgroundColor: 'transparent',
   fillStyle: 'hachure',
+  arrowType: 'sharp',
   strokeWidth: 1.5,
   strokeStyle: 'solid',
   sloppiness: 1,

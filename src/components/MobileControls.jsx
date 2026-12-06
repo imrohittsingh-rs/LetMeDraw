@@ -121,6 +121,8 @@ export function MobileControls({
   hasSelection,
   showProperties,
   isTextMode = false,
+  isArrowMode = false,
+  isLineMode = false,
   styleProps,
   canUndo,
   canRedo,
@@ -143,10 +145,14 @@ export function MobileControls({
   const isShapeActive = SHAPE_TOOLS.some((t) => t.id === activeTool)
   const isLineActive = LINE_TOOLS.some((t) => t.id === activeTool)
 
+  const hideBackground = isArrowMode || isLineMode
+
   const visiblePopover =
     !showProperties && ['stroke', 'background', 'style'].includes(activePopover)
       ? null
-      : activePopover
+      : hideBackground && activePopover === 'background'
+        ? null
+        : activePopover
 
   const closePopover = useCallback(() => setActivePopover(null), [])
 
@@ -173,7 +179,9 @@ export function MobileControls({
       ? 'left-3'
       : visiblePopover === 'background'
         ? 'left-[48px]'
-        : 'left-[84px]'
+        : hideBackground
+          ? 'left-[48px]'
+          : 'left-[84px]'
 
   const toolbarItems = [
     { id: 'hand', label: 'Hand (Pan)', toolId: 'hand', active: activeTool === 'hand' },
@@ -229,16 +237,18 @@ export function MobileControls({
                 />
               </button>
 
-              <button
-                type="button"
-                aria-label="Background color"
-                aria-expanded={visiblePopover === 'background'}
-                onClick={() => togglePopover('background')}
-                className={`${BTN_SM} border border-black/15 shadow-[0_1px_3px_rgba(0,0,0,0.06)] active:scale-95 ${
-                  backgroundColor === 'transparent' ? 'bg-checkerboard' : ''
-                } ${visiblePopover === 'background' ? 'ring-2 ring-[#5b57d1] ring-offset-1' : ''}`}
-                style={backgroundColor === 'transparent' ? undefined : { backgroundColor }}
-              />
+              {!hideBackground && (
+                <button
+                  type="button"
+                  aria-label="Background color"
+                  aria-expanded={visiblePopover === 'background'}
+                  onClick={() => togglePopover('background')}
+                  className={`${BTN_SM} border border-black/15 shadow-[0_1px_3px_rgba(0,0,0,0.06)] active:scale-95 ${
+                    backgroundColor === 'transparent' ? 'bg-checkerboard' : ''
+                  } ${visiblePopover === 'background' ? 'ring-2 ring-[#5b57d1] ring-offset-1' : ''}`}
+                  style={backgroundColor === 'transparent' ? undefined : { backgroundColor }}
+                />
+              )}
 
               <button
                 type="button"
@@ -282,6 +292,8 @@ export function MobileControls({
                     styleProps={styleProps}
                     hasSelection={hasSelection}
                     isTextMode={isTextMode}
+                    isArrowMode={isArrowMode}
+                    isLineMode={isLineMode}
                     onUpdateStyle={onUpdateStyle}
                     onLayerAction={onLayerAction}
                   />

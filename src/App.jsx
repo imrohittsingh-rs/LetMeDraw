@@ -15,6 +15,7 @@ import { measureTextBox } from './utils/textUtils'
 const INHERITED_STYLE_KEYS = [
   'strokeColor',
   'fillStyle',
+  'arrowType',
   'strokeWidth',
   'strokeStyle',
   'sloppiness',
@@ -67,6 +68,14 @@ export function App() {
   const isTextMode = selectedElement
     ? selectedElement.type === 'text'
     : activeTool === 'text'
+
+  const isArrowMode = selectedElement
+    ? selectedElement.type === 'arrow'
+    : activeTool === 'arrow'
+
+  const isLineMode = selectedElement
+    ? selectedElement.type === 'line'
+    : activeTool === 'line'
 
   // memoize the active style props
   const activeStyleProps = useMemo(() => {
@@ -140,6 +149,14 @@ export function App() {
       const nextElements = elements.map((el) => {
         if (el.id !== selectedId) return el
         const updated = { ...el, ...patch }
+        if (el.type === 'arrow' && 'arrowType' in patch) {
+          updated.bendOffset = null
+          updated.elbowOffset = null
+          updated.elbowAxis = null
+          if (patch.arrowType === 'sharp') {
+            updated.curveOffset = null
+          }
+        }
         if (el.type === 'text') {
           const { width, height } = measureTextBox(updated.text || '', updated)
           return { ...updated, width, height }
@@ -342,6 +359,8 @@ export function App() {
           styleProps={activeStyleProps}
           hasSelection={Boolean(selectedElement)}
           isTextMode={isTextMode}
+          isArrowMode={isArrowMode}
+          isLineMode={isLineMode}
           onUpdateStyle={handleUpdateStyle}
           onLayerAction={handleLayerAction}
           onDuplicateSelected={handleDuplicateSelected}
@@ -384,6 +403,8 @@ export function App() {
         hasSelection={Boolean(selectedElement)}
         showProperties={showProperties}
         isTextMode={isTextMode}
+        isArrowMode={isArrowMode}
+        isLineMode={isLineMode}
         styleProps={activeStyleProps}
         canUndo={canUndo}
         canRedo={canRedo}

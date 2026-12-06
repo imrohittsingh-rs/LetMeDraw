@@ -8,6 +8,8 @@ export function PropertiesPanel({
   styleProps,
   hasSelection,
   isTextMode = false,
+  isArrowMode = false,
+  isLineMode = false,
   onUpdateStyle,
   onLayerAction,
   onDuplicateSelected,
@@ -31,21 +33,25 @@ export function PropertiesPanel({
         ariaPrefix="Stroke color"
       />
 
-      <ColorPickerRow
-        label="Background"
-        swatches={BACKGROUND_COLORS}
-        value={backgroundColor}
-        onChange={(hex) => onUpdateStyle({ backgroundColor: hex })}
-        pickerAriaLabel="Custom background color"
-        pickerTooltip="Custom background"
-        fallbackPickerValue="#ffc9c9"
-        ariaPrefix="Background color"
-      />
+      {!(isArrowMode || isLineMode) && (
+        <ColorPickerRow
+          label="Background"
+          swatches={BACKGROUND_COLORS}
+          value={backgroundColor}
+          onChange={(hex) => onUpdateStyle({ backgroundColor: hex })}
+          pickerAriaLabel="Custom background color"
+          pickerTooltip="Custom background"
+          fallbackPickerValue="#ffc9c9"
+          ariaPrefix="Background color"
+        />
+      )}
 
       <StyleOptions
         styleProps={styleProps}
         hasSelection={hasSelection}
         isTextMode={isTextMode}
+        isArrowMode={isArrowMode}
+        isLineMode={isLineMode}
         onUpdateStyle={onUpdateStyle}
         onLayerAction={onLayerAction}
       />

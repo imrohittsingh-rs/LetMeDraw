@@ -100,6 +100,40 @@ export function ToolIcon({ toolId, active = false, size = 17, className }) {
   return <Icon size={size} className={className} aria-hidden="true" />
 }
 
+// Arrow types - sharp, curved, elbow
+export function ArrowTypeIcon({ typeId, size = 16 }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {typeId === 'curved' ? (
+        <>
+          <path d="M2.5 12.5 C4.5 5.5, 9.5 4.5, 13.5 3.5" />
+          <path d="M9.8 2.6 L13.5 3.5 L11.5 6.8" />
+        </>
+      ) : typeId === 'elbow' ? (
+        <>
+          <path d="M2.5 12.5 H8 V3.5 H13.5" />
+          <path d="M10.8 1.5 L13.5 3.5 L10.8 5.5" />
+        </>
+      ) : (
+        <>
+          <path d="M2.5 12.5 L13.5 3.5" />
+          <path d="M9.7 3.2 L13.5 3.5 L12.4 7.1" />
+        </>
+      )}
+    </svg>
+  )
+}
+
 // Fill patterns
 export function FillIcon({ styleId, size = 16, className }) {
   const map = {

@@ -15,7 +15,7 @@ export function ColorPickerRow({
 
   return (
     <section>
-      <p className="text-[11px] font-normal text-[#1b1b1f] mb-1.5">{label}</p>
+      <p className="text-sm font-normal text-[#1b1b1f] mb-1.5">{label}</p>
       <div className="flex items-center gap-1.5">
         <div className="flex items-center gap-1.5">
           {swatches.map((swatch, index) => {

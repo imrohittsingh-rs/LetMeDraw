@@ -1,4 +1,12 @@
-import { getElementBounds, ROTATE_HANDLE_OFFSET } from './geometry'
+import {
+  getArrowHandles,
+  getCurvedArrowControl,
+  getElbowArrowPoints,
+  getElementBounds,
+  getSharpArrowBendPoint,
+  isElbowHorizontal,
+  ROTATE_HANDLE_OFFSET,
+} from './geometry'
 import { buildCanvasFont } from './textUtils'
 import {
   createRng,
@@ -158,22 +166,87 @@ export function renderElement(ctx, el, imageCache, editingId = null) {
     const y1 = el.y
     const x2 = el.x + el.width
     const y2 = el.y + el.height
-    drawSketchyLine(ctx, x1, y1, x2, y2, sloppiness, rng)
+    const arrowType = el.type === 'arrow' ? el.arrowType || 'sharp' : 'sharp'
+
+    let headAngle = Math.atan2(y2 - y1, x2 - x1)
+
+    if (arrowType === 'curved') {
+      const { cpx, cpy } = getCurvedArrowControl(el)
+      const passes = sloppiness === 2 ? 2 : 1
+      for (let i = 0; i < passes; i++) {
+        const j = sloppiness * 1.4
+        ctx.beginPath()
+        ctx.moveTo(x1, y1)
+        ctx.quadraticCurveTo(
+          cpx + (sloppiness ? (rng() - 0.5) * j : 0),
+          cpy + (sloppiness ? (rng() - 0.5) * j : 0),
+          x2,
+          y2,
+        )
+        ctx.stroke()
+      }
+      headAngle = Math.atan2(y2 - cpy, x2 - cpx)
+    } else if (arrowType === 'elbow') {
+      const pts = getElbowArrowPoints(el)
+      if (sloppiness === 0 || isRound) {
+        ctx.beginPath()
+        ctx.moveTo(pts[0].x, pts[0].y)
+        if (isRound) {
+          const s0 = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y)
+          const s1 = Math.hypot(pts[2].x - pts[1].x, pts[2].y - pts[1].y)
+          const s2 = Math.hypot(pts[3].x - pts[2].x, pts[3].y - pts[2].y)
+          const r1 = Math.min(10, s0 / 2, s1 / 2)
+          const r2 = Math.min(10, s1 / 2, s2 / 2)
+          if (r1 > 0) ctx.arcTo(pts[1].x, pts[1].y, pts[2].x, pts[2].y, r1)
+          else ctx.lineTo(pts[1].x, pts[1].y)
+          if (r2 > 0) ctx.arcTo(pts[2].x, pts[2].y, pts[3].x, pts[3].y, r2)
+          else ctx.lineTo(pts[2].x, pts[2].y)
+        } else {
+          ctx.lineTo(pts[1].x, pts[1].y)
+          ctx.lineTo(pts[2].x, pts[2].y)
+        }
+        ctx.lineTo(pts[3].x, pts[3].y)
+        ctx.stroke()
+      } else {
+        for (let i = 0; i < pts.length - 1; i++) {
+          drawSketchyLine(
+            ctx,
+            pts[i].x,
+            pts[i].y,
+            pts[i + 1].x,
+            pts[i + 1].y,
+            sloppiness,
+            rng,
+          )
+        }
+      }
+      const dxEnd = x2 - pts[2].x
+      const dyEnd = y2 - pts[2].y
+      headAngle = isElbowHorizontal(el)
+        ? Math.atan2(0, dxEnd || x2 - x1)
+        : Math.atan2(dyEnd || y2 - y1, 0)
+    } else if (arrowType === 'sharp' && el.bendOffset) {
+      const bend = getSharpArrowBendPoint(el)
+      drawSketchyLine(ctx, x1, y1, bend.x, bend.y, sloppiness, rng)
+      drawSketchyLine(ctx, bend.x, bend.y, x2, y2, sloppiness, rng)
+      headAngle = Math.atan2(y2 - bend.y, x2 - bend.x)
+    } else {
+      drawSketchyLine(ctx, x1, y1, x2, y2, sloppiness, rng)
+    }
 
     if (el.type === 'arrow') {
-      const angle = Math.atan2(y2 - y1, x2 - x1)
       const headLen = Math.max(12, (el.strokeWidth || 3) * 3.2)
       const spread = Math.PI / 7
       ctx.setLineDash([])
       ctx.beginPath()
       ctx.moveTo(
-        x2 - headLen * Math.cos(angle - spread),
-        y2 - headLen * Math.sin(angle - spread),
+        x2 - headLen * Math.cos(headAngle - spread),
+        y2 - headLen * Math.sin(headAngle - spread),
       )
       ctx.lineTo(x2, y2)
       ctx.lineTo(
-        x2 - headLen * Math.cos(angle + spread),
-        y2 - headLen * Math.sin(angle + spread),
+        x2 - headLen * Math.cos(headAngle + spread),
+        y2 - headLen * Math.sin(headAngle + spread),
       )
       ctx.stroke()
     }
@@ -302,6 +375,18 @@ export function renderElement(ctx, el, imageCache, editingId = null) {
   ctx.restore()
 }
 
+function drawCircleHandle(ctx, x, y, radius, fill, stroke) {
+  ctx.fillStyle = fill
+  ctx.beginPath()
+  ctx.arc(x, y, radius, 0, Math.PI * 2)
+  ctx.fill()
+  if (stroke) {
+    ctx.strokeStyle = stroke
+    ctx.lineWidth = 1.5
+    ctx.stroke()
+  }
+}
+
 // purple selection box and corner resize squares
 export function renderSelectionBox(ctx, el) {
   const bounds = getElementBounds(el)
@@ -319,23 +404,29 @@ export function renderSelectionBox(ctx, el) {
     ctx.rotate(el.angle)
     ctx.translate(-cx, -cy)
   }
-  ctx.strokeStyle = '#5b57d1'
-  ctx.lineWidth = 1.25
-  ctx.setLineDash([])
-  ctx.strokeRect(sx, sy, sw, sh)
 
-  // Rotation handle above top center
-  const rotX = sx + sw / 2
-  const rotY = sy - ROTATE_HANDLE_OFFSET
-  ctx.fillStyle = '#ffffff'
-  ctx.strokeStyle = '#5b57d1'
-  ctx.lineWidth = 1.5
-  ctx.beginPath()
-  ctx.arc(rotX, rotY, 4.5, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.stroke()
+  const isElbowArrow = el.type === 'arrow' && el.arrowType === 'elbow'
 
-  if (el.type === 'pen') {
+  if (!isElbowArrow) {
+    ctx.strokeStyle = '#5b57d1'
+    ctx.lineWidth = 1.25
+    ctx.setLineDash([])
+    ctx.strokeRect(sx, sy, sw, sh)
+    drawCircleHandle(ctx, sx + sw / 2, sy - ROTATE_HANDLE_OFFSET, 4.5, '#ffffff', '#5b57d1')
+  }
+
+  for (const h of getArrowHandles(el)) {
+    if (h.kind === 'endpoint-active') {
+      drawCircleHandle(ctx, h.x, h.y, 9, 'rgba(91, 87, 209, 0.25)', null)
+    }
+    if (h.kind === 'midpoint') {
+      drawCircleHandle(ctx, h.x, h.y, 4.5, '#b4b0f7', null)
+    } else {
+      drawCircleHandle(ctx, h.x, h.y, 4.5, '#ffffff', '#5b57d1')
+    }
+  }
+
+  if (el.type === 'pen' || isElbowArrow) {
     ctx.restore()
     return
   }

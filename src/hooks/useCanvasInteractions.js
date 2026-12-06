@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
+  adjustArrowHandleTo,
   createShapeDraft,
   finalizeNoteDraft,
   moveElementBy,
@@ -12,6 +13,7 @@ import {
   getElementCenter,
   hitTestElement,
   hitTestResizeHandle,
+  isElbowHorizontal,
 } from '../utils/geometry'
 import { useInlineDrafts } from './useInlineDrafts'
 import { useViewportNavigation } from './useViewportNavigation'
@@ -29,8 +31,20 @@ const HANDLE_BASE_DEG = {
 
 const CURSOR_STEPS = ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize']
 
-function getHandleCursor(handle, angle = 0) {
-  if (handle === 'rotate') return 'grab'
+function getHandleCursor(handle, angle = 0, el = null) {
+  if (handle === 'rotate' || handle === 'arrow-start' || handle === 'arrow-end') {
+    return 'grab'
+  }
+  if (handle === 'curve' || handle === 'elbow-start' || handle === 'elbow-end') {
+    if (el?.arrowType === 'elbow') {
+      const horiz = isElbowHorizontal(el)
+      const effective =
+        handle === 'curve' ? (horiz ? 'e' : 'n') : horiz ? 'n' : 'e'
+      const deg = (((HANDLE_BASE_DEG[effective] + (angle * 180) / Math.PI) % 180) + 180) % 180
+      return CURSOR_STEPS[Math.round(deg / 45) % 4]
+    }
+    return 'grab'
+  }
   const base = HANDLE_BASE_DEG[handle]
   if (base === undefined) return 'default'
   const deg = (((base + (angle * 180) / Math.PI) % 180) + 180) % 180
@@ -186,6 +200,31 @@ export function useCanvasInteractions({
         return
       }
 
+      if (
+        currentSelected &&
+        (handle === 'arrow-start' ||
+          handle === 'arrow-end' ||
+          handle === 'curve' ||
+          handle === 'elbow-start' ||
+          handle === 'elbow-end')
+      ) {
+        canvas.setPointerCapture(event.pointerId)
+        setHoverCursor(
+          currentSelected.arrowType === 'elbow' &&
+            (handle === 'curve' || handle === 'elbow-start' || handle === 'elbow-end')
+            ? getHandleCursor(handle, currentSelected.angle, currentSelected)
+            : 'grabbing',
+        )
+        interactionRef.current = {
+          mode: 'curve',
+          handle,
+          elementId: currentSelected.id,
+          initialEl: currentSelected,
+          moved: false,
+        }
+        return
+      }
+
       if (currentSelected && handle) {
         canvas.setPointerCapture(event.pointerId)
         setHoverCursor(getHandleCursor(handle, currentSelected.angle))
@@ -238,7 +277,7 @@ export function useCanvasInteractions({
           ? hitTestResizeHandle(currentSelected, wx, wy)
           : null
         const nextCursor = handle
-          ? getHandleCursor(handle, currentSelected.angle)
+          ? getHandleCursor(handle, currentSelected.angle, currentSelected)
           : elements.some((el) => hitTestElement(el, wx, wy))
             ? 'move'
             : null
@@ -324,6 +363,18 @@ export function useCanvasInteractions({
       return
     }
 
+    if (interaction.mode === 'curve') {
+      interaction.moved = true
+      onChangeElements((prev) =>
+        prev.map((el) =>
+          el.id === interaction.elementId
+            ? adjustArrowHandleTo(interaction.initialEl, interaction.handle, wx, wy)
+            : el,
+        ),
+      )
+      return
+    }
+
     if (interaction.mode === 'resize') {
       interaction.moved = true
       onChangeElements((prev) =>
@@ -377,9 +428,18 @@ export function useCanvasInteractions({
     if (
       interaction.mode === 'move' ||
       interaction.mode === 'resize' ||
-      interaction.mode === 'rotate'
+      interaction.mode === 'rotate' ||
+      interaction.mode === 'curve'
     ) {
-      if (interaction.mode === 'rotate') setHoverCursor('grab')
+      if (
+        interaction.mode === 'rotate' ||
+        (interaction.mode === 'curve' &&
+          (interaction.initialEl?.arrowType !== 'elbow' ||
+            interaction.handle === 'arrow-start' ||
+            interaction.handle === 'arrow-end'))
+      ) {
+        setHoverCursor('grab')
+      }
       if (interaction.moved) onCommitElements(elements)
       return
     }

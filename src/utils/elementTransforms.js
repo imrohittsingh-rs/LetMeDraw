@@ -1,5 +1,11 @@
 import { MIN_NOTE_HEIGHT, MIN_NOTE_WIDTH } from '../constants/canvasDefaults'
-import { normalizeRect, rotatePoint, toLocalPoint } from './geometry'
+import {
+  getElementBounds,
+  isElbowHorizontal,
+  normalizeRect,
+  rotatePoint,
+  toLocalPoint,
+} from './geometry'
 import { measureTextBox } from './textUtils'
 
 const MONTHS = [
@@ -59,6 +65,123 @@ export function moveElementBy(orig, dx, dy) {
     }
   }
   return { ...orig, x: orig.x + dx, y: orig.y + dy }
+}
+
+function scaleOffset(offset, sx, sy) {
+  return offset ? { x: offset.x * sx, y: offset.y * sy } : offset
+}
+
+export function adjustArrowHandleTo(initialEl, handle, wx, wy) {
+  const local = toLocalPoint(initialEl, wx, wy)
+
+  if (handle === 'arrow-start' || handle === 'arrow-end') {
+    const x1 = handle === 'arrow-start' ? local.x : initialEl.x
+    const y1 = handle === 'arrow-start' ? local.y : initialEl.y
+    const x2 =
+      handle === 'arrow-end' ? local.x : initialEl.x + initialEl.width
+    const y2 =
+      handle === 'arrow-end' ? local.y : initialEl.y + initialEl.height
+
+    const initBounds = getElementBounds(initialEl)
+    const nextEl = { ...initialEl, x: x1, y: y1, width: x2 - x1, height: y2 - y1 }
+    if (!initialEl.angle) return nextEl
+
+    const nextBounds = getElementBounds(nextEl)
+    const pos = repositionForRotation(
+      initBounds,
+      nextBounds.x,
+      nextBounds.y,
+      nextBounds.width,
+      nextBounds.height,
+      initialEl.angle,
+    )
+    return {
+      ...nextEl,
+      x: x1 + (pos.x - nextBounds.x),
+      y: y1 + (pos.y - nextBounds.y),
+    }
+  }
+
+  const mx = initialEl.x + initialEl.width / 2
+  const my = initialEl.y + initialEl.height / 2
+
+  if (initialEl.arrowType === 'elbow') {
+    const horizontal = isElbowHorizontal(initialEl)
+    const elbowAxis = horizontal ? 'h' : 'v'
+
+    if (handle === 'curve') {
+      return {
+        ...initialEl,
+        elbowAxis,
+        elbowOffset: horizontal ? local.x - mx : local.y - my,
+      }
+    }
+
+    const angle = initialEl.angle || 0
+    const initBounds = normalizeRect(
+      initialEl.x,
+      initialEl.y,
+      initialEl.width,
+      initialEl.height,
+    )
+    let nextX = initialEl.x
+    let nextY = initialEl.y
+    let nextW = initialEl.width
+    let nextH = initialEl.height
+
+    if (horizontal) {
+      if (handle === 'elbow-start') {
+        const y2 = initialEl.y + initialEl.height
+        nextY = local.y
+        nextH = y2 - local.y
+      } else {
+        nextH = local.y - initialEl.y
+      }
+    } else if (handle === 'elbow-start') {
+      const x2 = initialEl.x + initialEl.width
+      nextX = local.x
+      nextW = x2 - local.x
+    } else {
+      nextW = local.x - initialEl.x
+    }
+
+    const nextNorm = normalizeRect(nextX, nextY, nextW, nextH)
+    const pos = repositionForRotation(
+      initBounds,
+      nextNorm.x,
+      nextNorm.y,
+      nextNorm.width,
+      nextNorm.height,
+      angle,
+    )
+    return {
+      ...initialEl,
+      elbowAxis,
+      x: nextW < 0 ? pos.x + nextNorm.width : pos.x,
+      y: nextH < 0 ? pos.y + nextNorm.height : pos.y,
+      width: nextW,
+      height: nextH,
+    }
+  }
+
+  if (initialEl.arrowType === 'curved') {
+    return {
+      ...initialEl,
+      curveOffset: {
+        x: 2 * (local.x - mx),
+        y: 2 * (local.y - my),
+      },
+    }
+  }
+
+  return {
+    ...initialEl,
+    arrowType: 'sharp',
+    bendOffset: {
+      x: local.x - mx,
+      y: local.y - my,
+    },
+  }
 }
 
 export function rotateElementTo({ initialAngle, startPointerAngle, cx, cy }, wx, wy, shiftKey) {
@@ -165,14 +288,39 @@ export function resizeElementTo({ initialBounds, handle, initialEl }, wx, wy) {
   const pos = repositionForRotation(initialBounds, x, y, width, height, angle)
 
   if (initialEl.type === 'line' || initialEl.type === 'arrow') {
-    const flipX = initialEl.width < 0
-    const flipY = initialEl.height < 0
+    const initW = Math.max(1, initialBounds.width)
+    const initH = Math.max(1, initialBounds.height)
+    const sx = width / initW
+    const sy = height / initH
+
+    const x1 = pos.x + (initialEl.x - initialBounds.x) * sx
+    const y1 = pos.y + (initialEl.y - initialBounds.y) * sy
+    const x2 = pos.x + (initialEl.x + initialEl.width - initialBounds.x) * sx
+    const y2 = pos.y + (initialEl.y + initialEl.height - initialBounds.y) * sy
+
+    const nextBendOffset =
+      initialEl.type === 'arrow'
+        ? scaleOffset(initialEl.bendOffset, sx, sy)
+        : initialEl.bendOffset
+    const nextCurveOffset =
+      initialEl.type === 'arrow'
+        ? scaleOffset(initialEl.curveOffset, sx, sy)
+        : initialEl.curveOffset
+    const nextElbowOffset =
+      initialEl.type === 'arrow' && initialEl.elbowOffset
+        ? isElbowHorizontal(initialEl)
+          ? initialEl.elbowOffset * sx
+          : initialEl.elbowOffset * sy
+        : initialEl.elbowOffset
     return {
       ...initialEl,
-      x: flipX ? pos.x + width : pos.x,
-      y: flipY ? pos.y + height : pos.y,
-      width: flipX ? -width : width,
-      height: flipY ? -height : height,
+      x: x1,
+      y: y1,
+      width: x2 - x1,
+      height: y2 - y1,
+      bendOffset: nextBendOffset,
+      curveOffset: nextCurveOffset,
+      elbowOffset: nextElbowOffset,
     }
   }
 

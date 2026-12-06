@@ -1,4 +1,5 @@
 import {
+  ARROW_TYPES,
   EDGE_STYLES,
   FILL_STYLES,
   FONT_FAMILIES,
@@ -10,6 +11,7 @@ import {
 } from '../constants/canvasDefaults'
 import {
   ArrowDownIcon,
+  ArrowTypeIcon,
   ArrowUpIcon,
   BoldIcon,
   BringToFrontIcon,
@@ -35,7 +37,7 @@ const LAYER_ITEMS = [
 function OptionGroup({ title, items, current, getValue, getTooltip, onSelect, renderContent }) {
   return (
     <section>
-      <p className="text-[11px] font-normal text-[#1b1b1f] mb-1.5">{title}</p>
+      <p className="text-sm font-normal text-[#1b1b1f] mb-1.5">{title}</p>
       <div className="flex items-center gap-2">
         {items.map((item) => {
           const val = getValue(item)
@@ -67,11 +69,14 @@ export function StyleOptions({
   styleProps,
   hasSelection,
   isTextMode = false,
+  isArrowMode = false,
+  isLineMode = false,
   onUpdateStyle,
   onLayerAction,
 }) {
   const {
     fillStyle,
+    arrowType = 'sharp',
     strokeWidth,
     strokeStyle,
     sloppiness,
@@ -165,14 +170,25 @@ export function StyleOptions({
         </>
       ) : (
         <>
-          <OptionGroup
-            title="Fill"
-            items={FILL_STYLES}
-            current={fillStyle}
-            getValue={(item) => item.id}
-            onSelect={(val) => onUpdateStyle({ fillStyle: val })}
-            renderContent={(item) => <FillIcon styleId={item.id} size={16} />}
-          />
+          {isArrowMode ? (
+            <OptionGroup
+              title="Arrow type"
+              items={ARROW_TYPES}
+              current={arrowType}
+              getValue={(item) => item.id}
+              onSelect={(val) => onUpdateStyle({ arrowType: val })}
+              renderContent={(item) => <ArrowTypeIcon typeId={item.id} size={16} />}
+            />
+          ) : !isLineMode ? (
+            <OptionGroup
+              title="Fill"
+              items={FILL_STYLES}
+              current={fillStyle}
+              getValue={(item) => item.id}
+              onSelect={(val) => onUpdateStyle({ fillStyle: val })}
+              renderContent={(item) => <FillIcon styleId={item.id} size={16} />}
+            />
+          ) : null}
 
           <OptionGroup
             title="Stroke width"
@@ -215,7 +231,7 @@ export function StyleOptions({
 
       {/* Opacity */}
       <section>
-        <p className="text-[11px] font-normal text-[#1b1b1f] mb-2">Opacity</p>
+        <p className="text-sm font-normal text-[#1b1b1f] mb-2">Opacity</p>
         <div className="relative flex items-center h-4">
           <div className="w-full h-1 rounded-full bg-[#ececf4] overflow-hidden pointer-events-none">
             <div className="h-full bg-[#a8a5f3]" style={{ width: `${opacity}%` }} />
@@ -238,7 +254,7 @@ export function StyleOptions({
 
       {/* Layers */}
       <section>
-        <p className="text-[11px] font-normal text-[#1b1b1f] mb-1.5">Layers</p>
+        <p className="text-sm font-normal text-[#1b1b1f] mb-1.5">Layers</p>
         <div className="flex items-center gap-1.5">
           {LAYER_ITEMS.map((item) => (
             <button
