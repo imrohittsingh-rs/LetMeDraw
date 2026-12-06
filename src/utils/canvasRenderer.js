@@ -366,6 +366,12 @@ export function renderElement(ctx, el, imageCache, editingId = null) {
       ctx.fillText(el.dateLabel, x + width - 16, y + height - 14)
     }
   } else if (el.type === 'image' && el.src) {
+    if (el.isIcon && el.backgroundColor && el.backgroundColor !== 'transparent') {
+      const radius = Math.min(14, Math.min(width, height) * 0.14)
+      traceRoundedRect(ctx, x, y, width, height, radius)
+      ctx.fillStyle = el.backgroundColor
+      ctx.fill()
+    }
     const img = imageCache?.get(el.src)
     if (img && img.complete && img.naturalWidth > 0) {
       ctx.drawImage(img, x, y, width, height)

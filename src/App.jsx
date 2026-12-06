@@ -11,6 +11,7 @@ import {
   MAX_HISTORY_STEPS,
 } from './constants/canvasDefaults'
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
+import { buildIconDataUrl } from './utils/iconSvg'
 import { measureTextBox } from './utils/textUtils'
 
 const INHERITED_STYLE_KEYS = [
@@ -80,6 +81,8 @@ export function App() {
     ? selectedElement.type === 'line'
     : activeTool === 'line'
 
+  const isIconMode = Boolean(selectedElement?.isIcon)
+
   // memoize the active style props
   const activeStyleProps = useMemo(() => {
     if (!selectedElement) {
@@ -95,7 +98,9 @@ export function App() {
         selectedElement.backgroundColor ??
         (selectedElement.type === 'text'
           ? defaultStyle.textBackgroundColor
-          : defaultStyle.backgroundColor),
+          : selectedElement.isIcon
+            ? 'transparent'
+            : defaultStyle.backgroundColor),
       textBackgroundColor: defaultStyle.textBackgroundColor,
     }
     for (const key of INHERITED_STYLE_KEYS) {
@@ -146,12 +151,25 @@ export function App() {
           const { backgroundColor, ...rest } = patch
           return { ...prev, ...rest, textBackgroundColor: backgroundColor }
         }
+        if (isIconMode && 'backgroundColor' in patch) {
+          const { backgroundColor: _ignored, ...rest } = patch
+          return { ...prev, ...rest }
+        }
         return { ...prev, ...patch }
       })
       if (!selectedId) return
       const nextElements = elements.map((el) => {
         if (el.id !== selectedId) return el
         const updated = { ...el, ...patch }
+        if (el.isIcon && 'strokeColor' in patch && el.iconBody) {
+          updated.src = buildIconDataUrl({
+            iconBody: el.iconBody,
+            iconViewBox: el.iconViewBox,
+            width: updated.width,
+            height: updated.height,
+            strokeColor: updated.strokeColor,
+          })
+        }
         if (el.type === 'arrow' && 'arrowType' in patch) {
           updated.bendOffset = null
           updated.elbowOffset = null
@@ -168,7 +186,7 @@ export function App() {
       })
       commitElements(nextElements)
     },
-    [commitElements, elements, isTextMode, selectedId],
+    [commitElements, elements, isIconMode, isTextMode, selectedId],
   )
 
   const handleLayerAction = useCallback(
@@ -266,7 +284,7 @@ export function App() {
   }, [])
 
   const insertVisualElement = useCallback(
-    (src, width, height) => {
+    (src, width, height, extra = {}) => {
       const leftOffset = window.innerWidth >= 640 && showProperties ? 238 : 0
       const topOffset = 74
       const cx =
@@ -285,6 +303,7 @@ export function App() {
         src,
         opacity: 100,
         seed: Math.floor(Math.random() * 100000),
+        ...extra,
       }
 
       commitElements([...elements, imageEl])
@@ -327,10 +346,16 @@ export function App() {
   }, [])
 
   const handleSelectIcon = useCallback(
-    ({ src, width, height }) => {
-      insertVisualElement(src, width, height)
+    ({ src, width, height, iconBody, iconViewBox }) => {
+      insertVisualElement(src, width, height, {
+        isIcon: true,
+        iconBody,
+        iconViewBox,
+        strokeColor: activeStyleProps.strokeColor,
+        backgroundColor: 'transparent',
+      })
     },
-    [insertVisualElement],
+    [activeStyleProps.strokeColor, insertVisualElement],
   )
 
   const handleToggleToolLock = useCallback(() => {
@@ -396,6 +421,7 @@ export function App() {
           isTextMode={isTextMode}
           isArrowMode={isArrowMode}
           isLineMode={isLineMode}
+          isIconMode={isIconMode}
           onUpdateStyle={handleUpdateStyle}
           onLayerAction={handleLayerAction}
           onDuplicateSelected={handleDuplicateSelected}
@@ -441,6 +467,7 @@ export function App() {
         isTextMode={isTextMode}
         isArrowMode={isArrowMode}
         isLineMode={isLineMode}
+        isIconMode={isIconMode}
         toolLocked={toolLocked}
         styleProps={activeStyleProps}
         canUndo={canUndo}

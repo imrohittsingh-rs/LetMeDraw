@@ -71,6 +71,7 @@ export function StyleOptions({
   isTextMode = false,
   isArrowMode = false,
   isLineMode = false,
+  isIconMode = false,
   onUpdateStyle,
   onLayerAction,
 }) {
@@ -168,7 +169,7 @@ export function StyleOptions({
             renderContent={(item) => <TextAlignIcon align={item.id} size={15} />}
           />
         </>
-      ) : (
+      ) : !isIconMode ? (
         <>
           {isArrowMode ? (
             <OptionGroup
@@ -227,7 +228,7 @@ export function StyleOptions({
             renderContent={(item) => <EdgesIcon edgeId={item.id} size={16} />}
           />
         </>
-      )}
+      ) : null}
 
       {/* Opacity */}
       <section>

@@ -2,6 +2,7 @@ import { buildIcon, Icon, loadIcon } from '@iconify/react'
 import { useEffect, useRef, useState } from 'react'
 import { useOutsideClick } from '../hooks/useOutsideClick'
 import { CloseIcon, SearchIcon } from './CanvasIcons'
+import { buildIconDataUrl } from '../utils/iconSvg'
 
 const DEFAULT_ICONS = [
   'lucide:star',
@@ -104,10 +105,16 @@ export function IconPicker({ isOpen, strokeColor = '#ab1234', onClose, onSelectI
       const built = buildIcon(iconData, { height: 96 })
       const width = Number(built.attributes.width) || 96
       const height = Number(built.attributes.height) || 96
-      const viewBox = built.attributes.viewBox || `0 0 ${width} ${height}`
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${viewBox}" color="${strokeColor}">${built.body}</svg>`
-      const src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
-      onSelectIcon({ src, width, height })
+      const iconViewBox = built.attributes.viewBox || `0 0 ${width} ${height}`
+      const iconBody = built.body
+      const src = buildIconDataUrl({
+        iconBody,
+        iconViewBox,
+        width,
+        height,
+        strokeColor,
+      })
+      onSelectIcon({ src, width, height, iconBody, iconViewBox })
       onClose()
     } catch {
       setError('Failed to insert icon.')

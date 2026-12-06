@@ -126,6 +126,7 @@ export function MobileControls({
   isTextMode = false,
   isArrowMode = false,
   isLineMode = false,
+  isIconMode = false,
   toolLocked = false,
   styleProps,
   canUndo,
@@ -307,6 +308,7 @@ export function MobileControls({
                     isTextMode={isTextMode}
                     isArrowMode={isArrowMode}
                     isLineMode={isLineMode}
+                    isIconMode={isIconMode}
                     onUpdateStyle={onUpdateStyle}
                     onLayerAction={onLayerAction}
                   />

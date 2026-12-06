@@ -10,6 +10,7 @@ export function PropertiesPanel({
   isTextMode = false,
   isArrowMode = false,
   isLineMode = false,
+  isIconMode = false,
   onUpdateStyle,
   onLayerAction,
   onDuplicateSelected,
@@ -52,6 +53,7 @@ export function PropertiesPanel({
         isTextMode={isTextMode}
         isArrowMode={isArrowMode}
         isLineMode={isLineMode}
+        isIconMode={isIconMode}
         onUpdateStyle={onUpdateStyle}
         onLayerAction={onLayerAction}
       />
