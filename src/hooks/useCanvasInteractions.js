@@ -14,6 +14,17 @@ import {
 import { useInlineDrafts } from './useInlineDrafts'
 import { useViewportNavigation } from './useViewportNavigation'
 
+const HANDLE_CURSORS = {
+  nw: 'nwse-resize',
+  se: 'nwse-resize',
+  ne: 'nesw-resize',
+  sw: 'nesw-resize',
+  n: 'ns-resize',
+  s: 'ns-resize',
+  e: 'ew-resize',
+  w: 'ew-resize',
+}
+
 export function useCanvasInteractions({
   canvasRef,
   elements,
@@ -32,6 +43,7 @@ export function useCanvasInteractions({
   const interactionRef = useRef(null)
   const [draftElement, setDraftElement] = useState(null)
   const [isPanning, setIsPanning] = useState(false)
+  const [hoverCursor, setHoverCursor] = useState(null)
 
   const {
     textInputRef,
@@ -122,6 +134,7 @@ export function useCanvasInteractions({
       const handle = currentSelected ? hitTestResizeHandle(currentSelected, wx, wy) : null
       if (currentSelected && handle) {
         canvas.setPointerCapture(event.pointerId)
+        setHoverCursor(HANDLE_CURSORS[handle])
         interactionRef.current = {
           mode: 'resize',
           handle,
@@ -160,7 +173,24 @@ export function useCanvasInteractions({
 
   const handlePointerMove = (event) => {
     const interaction = interactionRef.current
-    if (!interaction) return
+    if (!interaction) {
+      if (activeTool === 'select' && !spacePressed && canvasRef.current) {
+        const { x: wx, y: wy } = screenToWorld(event.clientX, event.clientY)
+        const currentSelected = elements.find((el) => el.id === selectedId)
+        const handle = currentSelected
+          ? hitTestResizeHandle(currentSelected, wx, wy)
+          : null
+        const nextCursor = handle
+          ? HANDLE_CURSORS[handle]
+          : elements.some((el) => hitTestElement(el, wx, wy))
+            ? 'move'
+            : null
+        setHoverCursor((prev) => (prev === nextCursor ? prev : nextCursor))
+      } else if (hoverCursor !== null) {
+        setHoverCursor(null)
+      }
+      return
+    }
 
     if (interaction.mode === 'pan') {
       onPanChange({
@@ -294,6 +324,7 @@ export function useCanvasInteractions({
     noteDraft,
     spacePressed,
     isPanning,
+    hoverCursor,
     setTextDraft,
     setNoteDraft,
     commitTextDraft,

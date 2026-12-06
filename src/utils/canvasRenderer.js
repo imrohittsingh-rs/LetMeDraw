@@ -303,6 +303,7 @@ export function renderElement(ctx, el, imageCache, editingId = null) {
   ctx.restore()
 }
 
+// purple selection box and corner resize squares
 export function renderSelectionBox(ctx, el) {
   const bounds = getElementBounds(el)
   const pad = 6

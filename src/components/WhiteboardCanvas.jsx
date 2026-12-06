@@ -31,6 +31,7 @@ export function WhiteboardCanvas({
     noteDraft,
     spacePressed,
     isPanning,
+    hoverCursor,
     setTextDraft,
     setNoteDraft,
     commitTextDraft,
@@ -152,12 +153,17 @@ export function WhiteboardCanvas({
     : activeTool === 'hand' || spacePressed
       ? 'cursor-grab'
       : activeTool === 'select'
-        ? 'cursor-default'
+        ? ''
         : activeTool === 'text'
           ? 'cursor-text'
           : activeTool === 'pen'
             ? 'cursor-pen'
             : 'cursor-crosshair'
+
+  const selectCursorStyle =
+    !isPanning && activeTool === 'select' && !spacePressed
+      ? { cursor: hoverCursor || 'default' }
+      : undefined
 
   const editingNote = noteDraft
     ? elements.find((el) => el.id === noteDraft.id)
@@ -181,6 +187,7 @@ export function WhiteboardCanvas({
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
         onDoubleClick={handleDoubleClick}
+        style={selectCursorStyle}
         className={`block w-full h-full touch-none ${cursorClass}`}
       />
 
