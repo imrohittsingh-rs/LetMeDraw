@@ -1,0 +1,73 @@
+export const TOP_TOOLS = [
+  { id: 'hand', label: 'Hand (Pan)', shortcut: 'H', showShortcut: false },
+  { id: 'select', label: 'Selection', shortcut: 'V', showShortcut: true },
+  { id: 'rectangle', label: 'Rectangle', shortcut: 'R', showShortcut: true },
+  { id: 'diamond', label: 'Diamond', shortcut: 'D', showShortcut: true },
+  { id: 'circle', label: 'Ellipse', shortcut: 'O', showShortcut: true },
+  { id: 'arrow', label: 'Arrow', shortcut: 'A', showShortcut: true },
+  { id: 'line', label: 'Line', shortcut: 'L', showShortcut: true },
+  { id: 'pen', label: 'Draw', shortcut: 'P', showShortcut: true },
+  { id: 'text', label: 'Text', shortcut: 'T', showShortcut: true },
+  { id: 'note', label: 'Sticky Note', shortcut: 'N', showShortcut: true },
+  { id: 'eraser', label: 'Eraser', shortcut: 'E', showShortcut: true },
+]
+
+export const STROKE_COLORS = [
+  { name: 'Charcoal Black', hex: '#1e1e1e' },
+  { name: 'Crimson Red', hex: '#e03131' },
+  { name: 'Forest Green', hex: '#2f9e44' },
+  { name: 'Cobalt Blue', hex: '#1971c2' },
+  { name: 'Warm Orange', hex: '#f08c00' },
+]
+
+export const BACKGROUND_COLORS = [
+  { name: 'Transparent', hex: 'transparent' },
+  { name: 'Blush Pink', hex: '#ffc9c9' },
+  { name: 'Mint Green', hex: '#b2f2bb' },
+  { name: 'Sky Blue', hex: '#a5d8ff' },
+  { name: 'Pale Yellow', hex: '#ffec99' },
+]
+
+export const FILL_STYLES = [
+  { id: 'hachure', label: 'Hachure' },
+  { id: 'cross-hatch', label: 'Cross-hatch' },
+  { id: 'solid', label: 'Solid' },
+]
+
+export const STROKE_WIDTHS = [
+  { id: 'thin', label: 'Thin', value: 1.5 },
+  { id: 'medium', label: 'Medium', value: 3 },
+  { id: 'bold', label: 'Bold', value: 5 },
+]
+
+export const STROKE_STYLES = [
+  { id: 'solid', label: 'Solid' },
+  { id: 'dashed', label: 'Dashed' },
+  { id: 'dotted', label: 'Dotted' },
+]
+
+export const SLOPPINESS_LEVELS = [
+  { id: 0, label: 'Architect' },
+  { id: 1, label: 'Artist' },
+  { id: 2, label: 'Cartoonist' },
+]
+
+export const EDGE_STYLES = [
+  { id: 'sharp', label: 'Sharp' },
+  { id: 'round', label: 'Round' },
+]
+
+export const DEFAULT_STYLE = {
+  strokeColor: '#1e1e1e',
+  backgroundColor: '#ffc9c9',
+  fillStyle: 'hachure',
+  strokeWidth: 5,
+  strokeStyle: 'solid',
+  sloppiness: 1,
+  edges: 'round',
+  opacity: 100,
+}
+
+export const MAX_HISTORY_STEPS = 50
+export const MIN_NOTE_WIDTH = 140
+export const MIN_NOTE_HEIGHT = 120
