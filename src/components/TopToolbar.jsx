@@ -31,7 +31,7 @@ export function TopToolbar({
   }, [moreOpen])
 
   return (
-    <div className="fixed top-4 left-1/2 -translate-x-1/2 z-30 max-w-[calc(100vw-5.5rem)]">
+    <div className="hidden sm:block fixed top-4 left-1/2 -translate-x-1/2 z-30 max-w-[calc(100vw-5.5rem)]">
       <div className="flex items-center gap-0.5 bg-white rounded-xl border border-black/6 shadow-[0_1px_6px_rgba(0,0,0,0.08),0_0_1px_rgba(0,0,0,0.06)] px-1.5 py-1 overflow-x-auto sm:overflow-visible">
         {TOP_TOOLS.map((tool) => {
           const isActive = activeTool === tool.id

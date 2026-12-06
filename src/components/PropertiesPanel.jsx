@@ -21,53 +21,17 @@ import {
 import { ColorSwatchRow } from './ColorSwatchRow'
 import TooltipBadge from './ToolTip'
 
-export function PropertiesPanel({
+export function StyleOptions({
   styleProps,
   hasSelection,
-  mobileOpen = false,
   onUpdateStyle,
   onLayerAction,
 }) {
-  const {
-    strokeColor,
-    backgroundColor,
-    fillStyle,
-    strokeWidth,
-    strokeStyle,
-    sloppiness,
-    edges,
-    opacity,
-  } = styleProps
+  const { fillStyle, strokeWidth, strokeStyle, sloppiness, edges, opacity } =
+    styleProps
 
   return (
-    <aside
-      aria-label="Shape properties"
-      className={`fixed top-[74px] left-4 z-20 w-[206px] max-h-[calc(100dvh-132px)] overflow-y-auto min-[720px]:overflow-visible bg-white rounded-xl border border-black/6 shadow-[0_2px_10px_rgba(0,0,0,0.07),0_0_1px_rgba(0,0,0,0.06)] p-3.5 space-y-3 ${
-        mobileOpen ? 'block' : 'hidden sm:block'
-      }`}
-    >
-      <ColorSwatchRow
-        label="Stroke"
-        swatches={STROKE_COLORS}
-        value={strokeColor}
-        onChange={(hex) => onUpdateStyle({ strokeColor: hex })}
-        pickerId="color-picker"
-        pickerAriaLabel="Custom stroke color"
-        pickerTooltip="Custom color"
-        ariaPrefix="Stroke color"
-      />
-
-      <ColorSwatchRow
-        label="Background"
-        swatches={BACKGROUND_COLORS}
-        value={backgroundColor}
-        onChange={(hex) => onUpdateStyle({ backgroundColor: hex })}
-        pickerAriaLabel="Custom background color"
-        pickerTooltip="Custom background"
-        fallbackPickerValue="#ffc9c9"
-        ariaPrefix="Background color"
-      />
-
+    <>
       {/* Fill */}
       <section>
         <p className="text-[11px] font-normal text-[#1b1b1f] mb-1.5">Fill</p>
@@ -284,6 +248,51 @@ export function PropertiesPanel({
           </button>
         </div>
       </section>
+    </>
+  )
+}
+
+export function PropertiesPanel({
+  styleProps,
+  hasSelection,
+  onUpdateStyle,
+  onLayerAction,
+}) {
+  const { strokeColor, backgroundColor } = styleProps
+
+  return (
+    <aside
+      aria-label="Shape properties"
+      className="hidden sm:block fixed top-[74px] left-4 z-20 w-[206px] max-h-[calc(100dvh-132px)] overflow-y-auto min-[720px]:overflow-visible bg-white rounded-xl border border-black/6 shadow-[0_2px_10px_rgba(0,0,0,0.07),0_0_1px_rgba(0,0,0,0.06)] p-3.5 space-y-3"
+    >
+      <ColorSwatchRow
+        label="Stroke"
+        swatches={STROKE_COLORS}
+        value={strokeColor}
+        onChange={(hex) => onUpdateStyle({ strokeColor: hex })}
+        pickerId="color-picker"
+        pickerAriaLabel="Custom stroke color"
+        pickerTooltip="Custom color"
+        ariaPrefix="Stroke color"
+      />
+
+      <ColorSwatchRow
+        label="Background"
+        swatches={BACKGROUND_COLORS}
+        value={backgroundColor}
+        onChange={(hex) => onUpdateStyle({ backgroundColor: hex })}
+        pickerAriaLabel="Custom background color"
+        pickerTooltip="Custom background"
+        fallbackPickerValue="#ffc9c9"
+        ariaPrefix="Background color"
+      />
+
+      <StyleOptions
+        styleProps={styleProps}
+        hasSelection={hasSelection}
+        onUpdateStyle={onUpdateStyle}
+        onLayerAction={onLayerAction}
+      />
     </aside>
   )
 }

@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { BottomControls } from './components/BottomControls'
+import { MobileControls } from './components/MobileControls'
 import { PropertiesPanel } from './components/PropertiesPanel'
 import { TopMenu } from './components/TopMenu'
 import { TopToolbar } from './components/TopToolbar'
@@ -16,7 +17,6 @@ export function App() {
   const [activeTool, setActiveTool] = useState('pen')
   const [defaultStyle, setDefaultStyle] = useState(DEFAULT_STYLE)
   const [showGrid, setShowGrid] = useState(false)
-  const [mobilePanelOpen, setMobilePanelOpen] = useState(false)
 
   const [elements, setElements] = useState([]) // Current canvas elements
   const [selectedId, setSelectedId] = useState(null)
@@ -233,7 +233,6 @@ export function App() {
         <PropertiesPanel
           styleProps={activeStyleProps}
           hasSelection={Boolean(selectedElement)}
-          mobileOpen={mobilePanelOpen}
           onUpdateStyle={handleUpdateStyle}
           onLayerAction={handleLayerAction}
         />
@@ -263,13 +262,27 @@ export function App() {
         canUndo={canUndo}
         canRedo={canRedo}
         zoom={zoom}
-        showProperties={showProperties}
-        mobilePanelOpen={mobilePanelOpen}
         onUndo={handleUndo}
         onRedo={handleRedo}
         onZoomBy={handleZoomBy}
         onResetView={handleResetView}
-        onToggleMobilePanel={() => setMobilePanelOpen((prev) => !prev)}
+      />
+
+      <MobileControls
+        activeTool={activeTool}
+        hasSelection={Boolean(selectedElement)}
+        showProperties={showProperties}
+        styleProps={activeStyleProps}
+        canUndo={canUndo}
+        canRedo={canRedo}
+        onSelectTool={handleSelectTool}
+        onUpdateStyle={handleUpdateStyle}
+        onLayerAction={handleLayerAction}
+        onUndo={handleUndo}
+        onRedo={handleRedo}
+        onDuplicateSelected={handleDuplicateSelected}
+        onDeleteSelected={handleDeleteSelected}
+        onClearCanvas={handleClearCanvas}
       />
     </div>
   )

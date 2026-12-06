@@ -30,7 +30,7 @@ export default function TooltipBadge({
 
   return (
     <div
-      className={`pointer-events-none absolute z-30 flex scale-90 flex-col opacity-0 transition-all duration-200 group-hover:scale-100 group-hover:opacity-100 ${positionClass} ${alignmentClass}`}
+      className={`pointer-events-none absolute z-30 hidden sm:flex scale-90 flex-col opacity-0 transition-all duration-200 group-hover:scale-100 group-hover:opacity-100 ${positionClass} ${alignmentClass}`}
     >
       {!isTop && arrowEl}
       <span className="relative z-10 whitespace-nowrap rounded-md border border-zinc-200 bg-white px-2 py-1 font-sans text-sm font-medium leading-none text-zinc-950 shadow-md dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-50">

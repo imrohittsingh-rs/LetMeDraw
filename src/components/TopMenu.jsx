@@ -25,7 +25,7 @@ export function TopMenu({
   }, [open])
 
   return (
-    <div ref={menuRef} className="fixed top-4 left-4 z-30">
+    <div ref={menuRef} className="fixed top-3 left-3 sm:top-4 sm:left-4 z-30">
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}

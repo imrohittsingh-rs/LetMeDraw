@@ -12,6 +12,7 @@ import {
   LuMinus,
   LuPlus,
   LuRedo2,
+  LuSlidersHorizontal,
   LuSpline,
   LuTrash2,
   LuUndo2,
@@ -55,8 +56,10 @@ export {
   LuMinus as MinusIcon,
   LuPlus as PlusIcon,
   LuRedo2 as RedoIcon,
+  LuSlidersHorizontal as SlidersIcon,
   LuTrash2 as TrashIcon,
   LuUndo2 as UndoIcon,
+  TbScribble as ScribbleIcon,
 }
 
 import { RiPencilLine, RiPencilFill } from "react-icons/ri";
