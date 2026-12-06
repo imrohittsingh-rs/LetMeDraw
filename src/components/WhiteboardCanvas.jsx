@@ -1,0 +1,205 @@
+import { useEffect, useImperativeHandle, useRef } from 'react'
+import { useCanvasInteractions } from '../hooks/useCanvasInteractions'
+import { renderElement, renderSelectionBox } from '../utils/canvasRenderer'
+import { InlineEditors } from './InlineEditors'
+
+export function WhiteboardCanvas({
+  ref,
+  elements,
+  selectedId,
+  activeTool,
+  styleProps,
+  showGrid,
+  pan,
+  zoom,
+  onSelectElement,
+  onChangeElements,
+  onCommitElements,
+  onPanChange,
+  onZoomChange,
+  onAutoSwitchToSelect,
+}) {
+  const containerRef = useRef(null)
+  const canvasRef = useRef(null)
+  const imageCacheRef = useRef(new Map())
+
+  const {
+    textInputRef,
+    noteInputRef,
+    draftElement,
+    textDraft,
+    noteDraft,
+    spacePressed,
+    isPanning,
+    setTextDraft,
+    setNoteDraft,
+    commitTextDraft,
+    commitNoteDraft,
+    handlePointerDown,
+    handlePointerMove,
+    handlePointerUp,
+    handleDoubleClick,
+  } = useCanvasInteractions({
+    canvasRef,
+    elements,
+    selectedId,
+    activeTool,
+    styleProps,
+    pan,
+    zoom,
+    onSelectElement,
+    onChangeElements,
+    onCommitElements,
+    onPanChange,
+    onZoomChange,
+    onAutoSwitchToSelect,
+  })
+
+  // Preload any images referenced by elements
+  useEffect(() => {
+    elements.forEach((el) => {
+      if (el.type === 'image' && el.src && !imageCacheRef.current.has(el.src)) {
+        const img = new Image()
+        img.onload = () => {
+          onChangeElements((prev) => [...prev])
+        }
+        img.src = el.src
+        imageCacheRef.current.set(el.src, img)
+      }
+    })
+  }, [elements, onChangeElements])
+
+  // Render scene whenever elements, draft, selection, pan, or zoom change
+  useEffect(() => {
+    const canvas = canvasRef.current
+    const container = containerRef.current
+    if (!canvas || !container) return
+
+    const rect = container.getBoundingClientRect()
+    const dpr = Math.min(window.devicePixelRatio || 1, 2)
+    const width = Math.max(1, Math.floor(rect.width * dpr))
+    const height = Math.max(1, Math.floor(rect.height * dpr))
+
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width
+      canvas.height = height
+    }
+
+    const ctx = canvas.getContext('2d')
+    ctx.save()
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    ctx.clearRect(0, 0, rect.width, rect.height)
+
+    ctx.translate(pan.x, pan.y)
+    ctx.scale(zoom, zoom)
+
+    const editingId = noteDraft?.id ?? textDraft?.id ?? null
+
+    for (const el of elements) {
+      renderElement(ctx, el, imageCacheRef.current, editingId)
+    }
+
+    if (draftElement) {
+      renderElement(ctx, draftElement, imageCacheRef.current, editingId)
+    }
+
+    if (selectedId && !draftElement) {
+      const selectedEl = elements.find((el) => el.id === selectedId)
+      if (selectedEl) {
+        renderSelectionBox(ctx, selectedEl)
+      }
+    }
+
+    ctx.restore()
+  }, [draftElement, elements, noteDraft, pan, selectedId, textDraft, zoom])
+
+  // Keep canvas crisp on container resize
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container) return
+    const observer = new ResizeObserver(() => {
+      onPanChange((prev) => ({ ...prev }))
+    })
+    observer.observe(container)
+    return () => observer.disconnect()
+  }, [onPanChange])
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      exportPng() {
+        const canvas = canvasRef.current
+        if (!canvas) return
+        const exportCanvas = document.createElement('canvas')
+        exportCanvas.width = canvas.width
+        exportCanvas.height = canvas.height
+        const ctx = exportCanvas.getContext('2d')
+        ctx.fillStyle = '#ffffff'
+        ctx.fillRect(0, 0, exportCanvas.width, exportCanvas.height)
+        ctx.drawImage(canvas, 0, 0)
+
+        const link = document.createElement('a')
+        link.download = 'letmedraw-sketch.png'
+        link.href = exportCanvas.toDataURL('image/png')
+        link.click()
+      },
+    }),
+    [],
+  )
+
+  const cursorClass = isPanning
+    ? 'cursor-grabbing'
+    : activeTool === 'hand' || spacePressed
+      ? 'cursor-grab'
+      : activeTool === 'select'
+        ? 'cursor-default'
+        : activeTool === 'text'
+          ? 'cursor-text'
+          : activeTool === 'pen'
+            ? 'cursor-pen'
+            : 'cursor-crosshair'
+
+  const editingNote = noteDraft
+    ? elements.find((el) => el.id === noteDraft.id)
+    : null
+
+  return (
+    <div
+      ref={containerRef}
+      className={`relative w-full h-full overflow-hidden ${
+        showGrid ? 'canvas-grid-light' : 'bg-white'
+      }`}
+    >
+      <canvas
+        ref={canvasRef}
+        id="canvas"
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+        onDoubleClick={handleDoubleClick}
+        className={`block w-full h-full touch-none ${cursorClass}`}
+      />
+
+      <InlineEditors
+        textDraft={textDraft}
+        noteDraft={noteDraft}
+        editingNote={editingNote}
+        textInputRef={textInputRef}
+        noteInputRef={noteInputRef}
+        styleProps={styleProps}
+        zoom={zoom}
+        pan={pan}
+        onChangeTextDraft={(value) =>
+          setTextDraft((prev) => ({ ...prev, value }))
+        }
+        onChangeNoteDraft={(value) =>
+          setNoteDraft((prev) => ({ ...prev, value }))
+        }
+        onCommitTextDraft={commitTextDraft}
+        onCancelTextDraft={() => setTextDraft(null)}
+        onCommitNoteDraft={commitNoteDraft}
+      />
+    </div>
+  )
+}

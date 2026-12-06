@@ -1,0 +1,278 @@
+import { useCallback, useMemo, useRef, useState } from 'react'
+import { BottomControls } from './components/BottomControls'
+import { PropertiesPanel } from './components/PropertiesPanel'
+import { TopMenu } from './components/TopMenu'
+import { TopToolbar } from './components/TopToolbar'
+import { WhiteboardCanvas } from './components/WhiteboardCanvas'
+import {
+  DEFAULT_STYLE,
+  MAX_HISTORY_STEPS,
+} from './constants/canvasDefaults'
+import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
+
+export function App() {
+  const canvasApiRef = useRef(null)
+
+  const [activeTool, setActiveTool] = useState('pen')
+  const [defaultStyle, setDefaultStyle] = useState(DEFAULT_STYLE)
+  const [showGrid, setShowGrid] = useState(false)
+  const [mobilePanelOpen, setMobilePanelOpen] = useState(false)
+
+  const [elements, setElements] = useState([]) // Current canvas elements
+  const [selectedId, setSelectedId] = useState(null)
+
+  const [history, setHistory] = useState([[]]) // Array containing previous canvas states
+  const [historyIndex, setHistoryIndex] = useState(0) // Points to the currently active history state
+
+  const [pan, setPan] = useState({ x: 0, y: 0 })
+  const [zoom, setZoom] = useState(1)
+
+  const canUndo = historyIndex > 0
+  const canRedo = historyIndex < history.length - 1
+
+  const selectedElement = useMemo(
+    () => elements.find((el) => el.id === selectedId) ?? null,
+    [elements, selectedId],
+  )
+
+  // memoize the active style props
+  const activeStyleProps = useMemo(() => {
+    if (!selectedElement) return defaultStyle
+    return {
+      strokeColor: selectedElement.strokeColor ?? defaultStyle.strokeColor,
+      backgroundColor:
+        selectedElement.backgroundColor ?? defaultStyle.backgroundColor,
+      fillStyle: selectedElement.fillStyle ?? defaultStyle.fillStyle,
+      strokeWidth: selectedElement.strokeWidth ?? defaultStyle.strokeWidth,
+      strokeStyle: selectedElement.strokeStyle ?? defaultStyle.strokeStyle,
+      sloppiness: selectedElement.sloppiness ?? defaultStyle.sloppiness,
+      edges: selectedElement.edges ?? defaultStyle.edges,
+      opacity: selectedElement.opacity ?? defaultStyle.opacity,
+    }
+  }, [defaultStyle, selectedElement])
+
+  // Save current state to history and clear future history if necessary
+  const commitElements = useCallback(
+    (nextElements) => {
+      setElements(nextElements)
+      setHistory((prevHistory) => {
+        const sliced = prevHistory.slice(0, historyIndex + 1)
+        const updated = [...sliced, nextElements]
+        if (updated.length > MAX_HISTORY_STEPS) {
+          updated.shift()
+        }
+        setHistoryIndex(updated.length - 1)
+        return updated
+      })
+    },
+    [historyIndex],
+  )
+
+  // Handle undo operation
+  const handleUndo = useCallback(() => {
+    if (!canUndo) return
+    const nextIdx = historyIndex - 1
+    setHistoryIndex(nextIdx)
+    setElements(history[nextIdx])
+    setSelectedId(null)
+  }, [canUndo, history, historyIndex])
+
+  // Handle redo operation
+  const handleRedo = useCallback(() => {
+    if (!canRedo) return
+    const nextIdx = historyIndex + 1
+    setHistoryIndex(nextIdx)
+    setElements(history[nextIdx])
+    setSelectedId(null)
+  }, [canRedo, history, historyIndex])
+
+  const handleUpdateStyle = useCallback(
+    (patch) => {
+      setDefaultStyle((prev) => ({ ...prev, ...patch }))
+      if (!selectedId) return
+      const nextElements = elements.map((el) =>
+        el.id === selectedId ? { ...el, ...patch } : el,
+      )
+      commitElements(nextElements)
+    },
+    [commitElements, elements, selectedId],
+  )
+
+  const handleLayerAction = useCallback(
+    (action) => {
+      if (!selectedId) return
+      const idx = elements.findIndex((el) => el.id === selectedId)
+      if (idx === -1) return
+
+      const copy = [...elements]
+      const [item] = copy.splice(idx, 1)
+
+      if (action === 'back') {
+        copy.unshift(item)
+      } else if (action === 'backward') {
+        copy.splice(Math.max(0, idx - 1), 0, item)
+      } else if (action === 'forward') {
+        copy.splice(Math.min(copy.length, idx + 1), 0, item)
+      } else if (action === 'front') {
+        copy.push(item)
+      }
+
+      commitElements(copy)
+    },
+    [commitElements, elements, selectedId],
+  )
+
+  const handleDeleteSelected = useCallback(() => {
+    if (!selectedId) return
+    commitElements(elements.filter((el) => el.id !== selectedId))
+    setSelectedId(null)
+  }, [commitElements, elements, selectedId])
+
+  const handleDuplicateSelected = useCallback(() => {
+    if (!selectedElement) return
+    const clone = {
+      ...selectedElement,
+      id: crypto.randomUUID(),
+      x: selectedElement.x + 20,
+      y: selectedElement.y + 20,
+      points: selectedElement.points?.map((pt) => ({
+        x: pt.x + 20,
+        y: pt.y + 20,
+      })),
+      seed: Math.floor(Math.random() * 100000),
+    }
+    commitElements([...elements, clone])
+    setSelectedId(clone.id)
+  }, [commitElements, elements, selectedElement])
+
+  const handleClearCanvas = useCallback(() => {
+    if (elements.length === 0) return
+    commitElements([])
+    setSelectedId(null)
+  }, [commitElements, elements.length])
+
+  const showProperties =
+    Boolean(selectedElement) ||
+    [
+      'rectangle',
+      'diamond',
+      'circle',
+      'arrow',
+      'line',
+      'pen',
+      'text',
+      'note',
+    ].includes(activeTool)
+
+  const handleResetView = useCallback(() => {
+    setPan({ x: 0, y: 0 })
+    setZoom(1)
+  }, [])
+
+  const handleZoomBy = useCallback(
+    (delta) => {
+      const nextZoom = Math.min(4, Math.max(0.25, Number((zoom + delta).toFixed(2))))
+      if (nextZoom === zoom) return
+
+      const leftOffset =
+        window.innerWidth >= 640 && showProperties ? 238 : 0
+      const topOffset = 74
+      const cx = leftOffset + (window.innerWidth - leftOffset) / 2
+      const cy = topOffset + (window.innerHeight - topOffset) / 2
+
+      const wx = (cx - pan.x) / zoom
+      const wy = (cy - pan.y) / zoom
+
+      setZoom(nextZoom)
+      setPan({
+        x: cx - wx * nextZoom,
+        y: cy - wy * nextZoom,
+      })
+    },
+    [pan.x, pan.y, showProperties, zoom],
+  )
+
+  const handleSelectTool = useCallback((toolId) => {
+    setActiveTool(toolId)
+    if (toolId !== 'select') {
+      setSelectedId(null)
+    }
+  }, [])
+
+  useKeyboardShortcuts({
+    selectedId,
+    onUndo: handleUndo,
+    onRedo: handleRedo,
+    onDuplicateSelected: handleDuplicateSelected,
+    onDeleteSelected: handleDeleteSelected,
+    onSelectTool: handleSelectTool,
+    onZoomBy: handleZoomBy,
+    onResetView: handleResetView,
+  })
+
+  return (
+    <div className="fixed inset-0 overflow-hidden bg-white select-none">
+      <TopMenu
+        showGrid={showGrid}
+        onToggleGrid={() => setShowGrid((prev) => !prev)}
+        onExportPng={() => canvasApiRef.current?.exportPng()}
+        onResetView={handleResetView}
+        onClearCanvas={handleClearCanvas}
+      />
+
+      <TopToolbar
+        activeTool={activeTool}
+        hasSelection={Boolean(selectedElement)}
+        onSelectTool={handleSelectTool}
+        onDuplicateSelected={handleDuplicateSelected}
+        onDeleteSelected={handleDeleteSelected}
+        onClearCanvas={handleClearCanvas}
+      />
+
+      {showProperties && (
+        <PropertiesPanel
+          styleProps={activeStyleProps}
+          hasSelection={Boolean(selectedElement)}
+          mobileOpen={mobilePanelOpen}
+          onUpdateStyle={handleUpdateStyle}
+          onLayerAction={handleLayerAction}
+        />
+      )}
+
+      <WhiteboardCanvas
+        ref={canvasApiRef}
+        elements={elements}
+        selectedId={selectedId}
+        activeTool={activeTool}
+        styleProps={activeStyleProps}
+        showGrid={showGrid}
+        pan={pan}
+        zoom={zoom}
+        onSelectElement={setSelectedId}
+        onChangeElements={setElements}
+        onCommitElements={commitElements}
+        onPanChange={setPan}
+        onZoomChange={setZoom}
+        onAutoSwitchToSelect={(newId) => {
+          setActiveTool('select')
+          setSelectedId(newId)
+        }}
+      />
+
+      <BottomControls
+        canUndo={canUndo}
+        canRedo={canRedo}
+        zoom={zoom}
+        showProperties={showProperties}
+        mobilePanelOpen={mobilePanelOpen}
+        onUndo={handleUndo}
+        onRedo={handleRedo}
+        onZoomBy={handleZoomBy}
+        onResetView={handleResetView}
+        onToggleMobilePanel={() => setMobilePanelOpen((prev) => !prev)}
+      />
+    </div>
+  )
+}
+
+export default App

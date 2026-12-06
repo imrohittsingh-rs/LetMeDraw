@@ -1,0 +1,281 @@
+import { getElementBounds } from './geometry'
+import {
+  createRng,
+  drawFillPattern,
+  drawSketchyLine,
+  getDashPattern,
+  traceDiamond,
+  traceEllipse,
+  traceRoundedRect,
+  wrapTextLines,
+} from './sketchPrimitives'
+
+export function renderElement(ctx, el, imageCache, editingId = null) {
+  const rng = createRng(el.seed || 12345)
+  const bounds = getElementBounds(el)
+  const { x, y, width, height } = bounds
+  const sloppiness = el.sloppiness ?? 1
+  const isRound = el.edges !== 'sharp'
+
+  ctx.save()
+  ctx.globalAlpha = Math.max(0, Math.min(1, (el.opacity ?? 100) / 100))
+  ctx.strokeStyle = el.strokeColor || '#1e1e1e'
+  ctx.fillStyle = el.strokeColor || '#1e1e1e'
+  ctx.lineWidth = el.strokeWidth || 3
+  ctx.lineCap = isRound ? 'round' : 'butt'
+  ctx.lineJoin = isRound ? 'round' : 'miter'
+  ctx.setLineDash(getDashPattern(el.strokeStyle || 'solid', el.strokeWidth || 3))
+
+  if (el.type === 'rectangle') {
+    const radius = isRound ? Math.min(20, Math.min(width, height) * 0.2) : 0
+    const trace = () => traceRoundedRect(ctx, x, y, width, height, radius)
+    drawFillPattern(
+      ctx,
+      bounds,
+      el.fillStyle,
+      el.backgroundColor,
+      trace,
+      rng,
+      sloppiness,
+    )
+
+    if (sloppiness === 0) {
+      trace()
+      ctx.stroke()
+    } else if (isRound && radius > 2) {
+      const passes = sloppiness === 2 ? 2 : 1
+      for (let i = 0; i < passes; i++) {
+        const j = sloppiness * 1.1
+        traceRoundedRect(
+          ctx,
+          x + (rng() - 0.5) * j,
+          y + (rng() - 0.5) * j,
+          width + (rng() - 0.5) * j,
+          height + (rng() - 0.5) * j,
+          radius,
+        )
+        ctx.stroke()
+      }
+    } else {
+      drawSketchyLine(ctx, x, y, x + width, y, sloppiness, rng)
+      drawSketchyLine(ctx, x + width, y, x + width, y + height, sloppiness, rng)
+      drawSketchyLine(ctx, x + width, y + height, x, y + height, sloppiness, rng)
+      drawSketchyLine(ctx, x, y + height, x, y, sloppiness, rng)
+    }
+  } else if (el.type === 'diamond') {
+    const trace = () => traceDiamond(ctx, x, y, width, height, isRound)
+    drawFillPattern(
+      ctx,
+      bounds,
+      el.fillStyle,
+      el.backgroundColor,
+      trace,
+      rng,
+      sloppiness,
+    )
+
+    if (sloppiness === 0 || isRound) {
+      const passes = sloppiness === 2 ? 2 : 1
+      for (let i = 0; i < passes; i++) {
+        const j = sloppiness * 1.1
+        traceDiamond(
+          ctx,
+          x + (rng() - 0.5) * j,
+          y + (rng() - 0.5) * j,
+          width + (rng() - 0.5) * j,
+          height + (rng() - 0.5) * j,
+          isRound,
+        )
+        ctx.stroke()
+      }
+    } else {
+      const cx = x + width / 2
+      const cy = y + height / 2
+      drawSketchyLine(ctx, cx, y, x + width, cy, sloppiness, rng)
+      drawSketchyLine(ctx, x + width, cy, cx, y + height, sloppiness, rng)
+      drawSketchyLine(ctx, cx, y + height, x, cy, sloppiness, rng)
+      drawSketchyLine(ctx, x, cy, cx, y, sloppiness, rng)
+    }
+  } else if (el.type === 'circle') {
+    const trace = () => traceEllipse(ctx, x, y, width, height)
+    drawFillPattern(
+      ctx,
+      bounds,
+      el.fillStyle,
+      el.backgroundColor,
+      trace,
+      rng,
+      sloppiness,
+    )
+
+    const passes = sloppiness === 0 ? 1 : sloppiness === 2 ? 2 : 1
+    for (let i = 0; i < passes; i++) {
+      const j = sloppiness * 1.5
+      traceEllipse(
+        ctx,
+        x + (sloppiness ? (rng() - 0.5) * j : 0),
+        y + (sloppiness ? (rng() - 0.5) * j : 0),
+        width + (sloppiness ? (rng() - 0.5) * j : 0),
+        height + (sloppiness ? (rng() - 0.5) * j : 0),
+      )
+      ctx.stroke()
+    }
+  } else if (el.type === 'line' || el.type === 'arrow') {
+    const x1 = el.x
+    const y1 = el.y
+    const x2 = el.x + el.width
+    const y2 = el.y + el.height
+    drawSketchyLine(ctx, x1, y1, x2, y2, sloppiness, rng)
+
+    if (el.type === 'arrow') {
+      const angle = Math.atan2(y2 - y1, x2 - x1)
+      const headLen = Math.max(12, (el.strokeWidth || 3) * 3.2)
+      const spread = Math.PI / 7
+      ctx.setLineDash([])
+      ctx.beginPath()
+      ctx.moveTo(
+        x2 - headLen * Math.cos(angle - spread),
+        y2 - headLen * Math.sin(angle - spread),
+      )
+      ctx.lineTo(x2, y2)
+      ctx.lineTo(
+        x2 - headLen * Math.cos(angle + spread),
+        y2 - headLen * Math.sin(angle + spread),
+      )
+      ctx.stroke()
+    }
+  } else if (el.type === 'pen' && el.points?.length) {
+    const pts = el.points
+    ctx.beginPath()
+    if (pts.length === 1) {
+      ctx.arc(
+        pts[0].x,
+        pts[0].y,
+        Math.max(1, (el.strokeWidth || 3) / 2),
+        0,
+        Math.PI * 2,
+      )
+      ctx.fill()
+    } else {
+      ctx.moveTo(pts[0].x, pts[0].y)
+      for (let i = 1; i < pts.length - 1; i++) {
+        const midX = (pts[i].x + pts[i + 1].x) / 2
+        const midY = (pts[i].y + pts[i + 1].y) / 2
+        ctx.quadraticCurveTo(pts[i].x, pts[i].y, midX, midY)
+      }
+      const last = pts[pts.length - 1]
+      ctx.lineTo(last.x, last.y)
+      ctx.stroke()
+    }
+  } else if (el.type === 'text' && el.text && el.id !== editingId) {
+    const fontSize = Math.max(16, (el.strokeWidth || 3) * 5 + 8)
+    ctx.font = `500 ${fontSize}px "Segoe Print", "Bradley Hand", "Assistant", sans-serif`
+    ctx.textBaseline = 'top'
+    ctx.fillStyle = el.strokeColor || '#1e1e1e'
+    const lines = el.text.split('\n')
+    const lineHeight = fontSize * 1.3
+    lines.forEach((line, index) => {
+      ctx.fillText(line, el.x, el.y + index * lineHeight)
+    })
+  } else if (el.type === 'note') {
+    const radius = Math.min(14, Math.min(width, height) * 0.08)
+    const noteFill =
+      el.backgroundColor && el.backgroundColor !== 'transparent'
+        ? el.backgroundColor
+        : '#fde272'
+
+    // Offset drop-shadow card matching sticky note style
+    traceRoundedRect(ctx, x + 5, y + 5, width, height, radius)
+    ctx.fillStyle = '#dcdce0'
+    ctx.fill()
+
+    // Main sticky note body
+    traceRoundedRect(ctx, x, y, width, height, radius)
+    ctx.fillStyle = noteFill
+    ctx.fill()
+    ctx.setLineDash([])
+    ctx.lineWidth = 1
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.12)'
+    ctx.stroke()
+
+    const padX = 16
+    const padTop = 16
+    const padBottom = 38
+
+    if (el.text && el.id !== editingId) {
+      const fontSize = 15
+      const lineHeight = fontSize * 1.4
+      ctx.save()
+      traceRoundedRect(ctx, x, y, width, height, radius)
+      ctx.clip()
+      ctx.font = `400 ${fontSize}px "Assistant", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`
+      ctx.textBaseline = 'top'
+      ctx.textAlign = 'left'
+      ctx.fillStyle = el.strokeColor || '#1e1e1e'
+      const lines = wrapTextLines(ctx, el.text, Math.max(20, width - padX * 2))
+      lines.forEach((line, idx) => {
+        const lineY = y + padTop + idx * lineHeight
+        if (lineY + lineHeight <= y + height - padBottom + 6) {
+          ctx.fillText(line, x + padX, lineY)
+        }
+      })
+      ctx.restore()
+    }
+
+    if (el.dateLabel) {
+      ctx.font = `400 14px "Assistant", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`
+      ctx.textAlign = 'right'
+      ctx.textBaseline = 'bottom'
+      ctx.fillStyle = el.strokeColor || '#1e1e1e'
+      ctx.fillText(el.dateLabel, x + width - 16, y + height - 14)
+    }
+  } else if (el.type === 'image' && el.src) {
+    const img = imageCache?.get(el.src)
+    if (img && img.complete && img.naturalWidth > 0) {
+      ctx.drawImage(img, x, y, width, height)
+    }
+  }
+
+  ctx.restore()
+}
+
+export function renderSelectionBox(ctx, el) {
+  const bounds = getElementBounds(el)
+  const pad = 6
+  const sx = bounds.x - pad
+  const sy = bounds.y - pad
+  const sw = bounds.width + pad * 2
+  const sh = bounds.height + pad * 2
+
+  ctx.save()
+  ctx.strokeStyle = '#5b57d1'
+  ctx.lineWidth = 1.25
+  ctx.setLineDash([])
+  ctx.strokeRect(sx, sy, sw, sh)
+
+  const handleSize = 8
+  const handles = [
+    { x: sx, y: sy },
+    { x: sx + sw, y: sy },
+    { x: sx + sw, y: sy + sh },
+    { x: sx, y: sy + sh },
+  ]
+
+  for (const h of handles) {
+    ctx.fillStyle = '#ffffff'
+    ctx.strokeStyle = '#5b57d1'
+    ctx.lineWidth = 1.5
+    ctx.beginPath()
+    ctx.roundRect(
+      h.x - handleSize / 2,
+      h.y - handleSize / 2,
+      handleSize,
+      handleSize,
+      2,
+    )
+    ctx.fill()
+    ctx.stroke()
+  }
+
+  ctx.restore()
+}
