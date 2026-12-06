@@ -69,6 +69,10 @@
   cursor: url("/cursors/pen.svg") 3 21, crosshair;
 }
 
+.cursor-laser {
+  cursor: url("/cursors/laser.svg") 9 9, crosshair;
+}
+
 @keyframes laser-fade {
   0% {
     opacity: 1;

@@ -161,7 +161,9 @@ export function WhiteboardCanvas({
           ? 'cursor-text'
           : activeTool === 'pen'
             ? 'cursor-pen'
-            : 'cursor-crosshair'
+            : activeTool === 'laser'
+              ? 'cursor-laser'
+              : 'cursor-crosshair'
 
   const selectCursorStyle =
     !isPanning && activeTool === 'select' && !spacePressed
