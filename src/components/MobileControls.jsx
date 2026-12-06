@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { BACKGROUND_COLORS, STROKE_COLORS } from '../constants/canvasDefaults'
+import { useOutsideClick } from '../hooks/useOutsideClick'
 import {
   CopyIcon,
   ImageIcon,
@@ -147,16 +148,9 @@ export function MobileControls({
       ? null
       : activePopover
 
-  useEffect(() => {
-    if (!visiblePopover) return
-    const handleOutside = (e) => {
-      if (rootRef.current && !rootRef.current.contains(e.target)) {
-        setActivePopover(null)
-      }
-    }
-    window.addEventListener('pointerdown', handleOutside)
-    return () => window.removeEventListener('pointerdown', handleOutside)
-  }, [visiblePopover])
+  const closePopover = useCallback(() => setActivePopover(null), [])
+
+  useOutsideClick(rootRef, Boolean(visiblePopover), closePopover)
 
   const handleSelectTool = (toolId) => {
     if (SHAPE_TOOLS.some((t) => t.id === toolId)) setLastShapeTool(toolId)

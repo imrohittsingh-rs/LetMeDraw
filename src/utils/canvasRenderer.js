@@ -12,6 +12,48 @@ import {
   wrapTextLines,
 } from './sketchPrimitives'
 
+function drawPolygonShape(
+  ctx,
+  bounds,
+  el,
+  rng,
+  sloppiness,
+  isRound,
+  tracePolygonFn,
+  drawSharpEdges,
+) {
+  const { x, y, width, height } = bounds
+  const trace = () => tracePolygonFn(ctx, x, y, width, height, isRound)
+  drawFillPattern(
+    ctx,
+    bounds,
+    el.fillStyle,
+    el.backgroundColor,
+    trace,
+    rng,
+    sloppiness,
+  )
+
+  if (sloppiness === 0 || isRound) {
+    const passes = sloppiness === 2 ? 2 : 1
+    for (let i = 0; i < passes; i++) {
+      const j = sloppiness * 1.1
+      tracePolygonFn(
+        ctx,
+        x + (rng() - 0.5) * j,
+        y + (rng() - 0.5) * j,
+        width + (rng() - 0.5) * j,
+        height + (rng() - 0.5) * j,
+        isRound,
+      )
+      ctx.stroke()
+    }
+    return
+  }
+
+  drawSharpEdges()
+}
+
 export function renderElement(ctx, el, imageCache, editingId = null) {
   const rng = createRng(el.seed || 12345)
   const bounds = getElementBounds(el)
@@ -72,71 +114,21 @@ export function renderElement(ctx, el, imageCache, editingId = null) {
       drawSketchyLine(ctx, x, y + height, x, y, sloppiness, rng)
     }
   } else if (el.type === 'diamond') {
-    const trace = () => traceDiamond(ctx, x, y, width, height, isRound)
-    drawFillPattern(
-      ctx,
-      bounds,
-      el.fillStyle,
-      el.backgroundColor,
-      trace,
-      rng,
-      sloppiness,
-    )
-
-    if (sloppiness === 0 || isRound) {
-      const passes = sloppiness === 2 ? 2 : 1
-      for (let i = 0; i < passes; i++) {
-        const j = sloppiness * 1.1
-        traceDiamond(
-          ctx,
-          x + (rng() - 0.5) * j,
-          y + (rng() - 0.5) * j,
-          width + (rng() - 0.5) * j,
-          height + (rng() - 0.5) * j,
-          isRound,
-        )
-        ctx.stroke()
-      }
-    } else {
+    drawPolygonShape(ctx, bounds, el, rng, sloppiness, isRound, traceDiamond, () => {
       const cx = x + width / 2
       const cy = y + height / 2
       drawSketchyLine(ctx, cx, y, x + width, cy, sloppiness, rng)
       drawSketchyLine(ctx, x + width, cy, cx, y + height, sloppiness, rng)
       drawSketchyLine(ctx, cx, y + height, x, cy, sloppiness, rng)
       drawSketchyLine(ctx, x, cy, cx, y, sloppiness, rng)
-    }
+    })
   } else if (el.type === 'triangle') {
-    const trace = () => traceTriangle(ctx, x, y, width, height, isRound)
-    drawFillPattern(
-      ctx,
-      bounds,
-      el.fillStyle,
-      el.backgroundColor,
-      trace,
-      rng,
-      sloppiness,
-    )
-
-    if (sloppiness === 0 || isRound) {
-      const passes = sloppiness === 2 ? 2 : 1
-      for (let i = 0; i < passes; i++) {
-        const j = sloppiness * 1.1
-        traceTriangle(
-          ctx,
-          x + (rng() - 0.5) * j,
-          y + (rng() - 0.5) * j,
-          width + (rng() - 0.5) * j,
-          height + (rng() - 0.5) * j,
-          isRound,
-        )
-        ctx.stroke()
-      }
-    } else {
+    drawPolygonShape(ctx, bounds, el, rng, sloppiness, isRound, traceTriangle, () => {
       const topX = x + width / 2
       drawSketchyLine(ctx, topX, y, x + width, y + height, sloppiness, rng)
       drawSketchyLine(ctx, x + width, y + height, x, y + height, sloppiness, rng)
       drawSketchyLine(ctx, x, y + height, topX, y, sloppiness, rng)
-    }
+    })
   } else if (el.type === 'circle') {
     const trace = () => traceEllipse(ctx, x, y, width, height)
     drawFillPattern(

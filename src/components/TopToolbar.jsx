@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { TOP_TOOLS } from '../constants/canvasDefaults'
+import { useOutsideClick } from '../hooks/useOutsideClick'
 import {
   CopyIcon,
   ImageIcon,
@@ -21,17 +22,23 @@ export function TopToolbar({
 }) {
   const [moreOpen, setMoreOpen] = useState(false)
   const moreRef = useRef(null)
+  const closeMore = useCallback(() => setMoreOpen(false), [])
 
-  useEffect(() => {
-    if (!moreOpen) return
-    const handleOutside = (event) => {
-      if (moreRef.current && !moreRef.current.contains(event.target)) {
-        setMoreOpen(false)
-      }
-    }
-    window.addEventListener('pointerdown', handleOutside)
-    return () => window.removeEventListener('pointerdown', handleOutside)
-  }, [moreOpen])
+  useOutsideClick(moreRef, moreOpen, closeMore)
+
+  const moreItems = [
+    { label: 'Insert image', shortcut: 'Shift+I', onClick: onInsertImage, Icon: ImageIcon },
+    {
+      label: 'Laser pointer',
+      shortcut: 'U',
+      active: activeTool === 'laser',
+      onClick: () => onSelectTool('laser'),
+      Icon: LaserIcon,
+    },
+    { label: 'Duplicate selected', divider: true, disabled: !hasSelection, onClick: onDuplicateSelected, Icon: CopyIcon },
+    { label: 'Delete selected', disabled: !hasSelection, onClick: onDeleteSelected, Icon: TrashIcon },
+    { label: 'Clear canvas', divider: true, danger: true, onClick: onClearCanvas, Icon: TrashIcon },
+  ]
 
   return (
     <div className="hidden sm:block fixed top-4 left-1/2 -translate-x-1/2 z-30 max-w-[calc(100vw-5.5rem)]">
@@ -99,90 +106,41 @@ export function TopToolbar({
 
           {moreOpen && (
             <div className="fixed top-16 right-4 sm:right-auto sm:left-1/2 sm:translate-x-48 z-40 w-56 bg-white rounded-xl border border-black/8 shadow-[0_6px_20px_rgba(0,0,0,0.09)] p-1.5 text-xs text-[#1b1b1f]">
-              <button
-                type="button"
-                onClick={() => {
-                  onInsertImage()
-                  setMoreOpen(false)
-                }}
-                className="w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-lg hover:bg-[#f3f3f8] transition-colors cursor-pointer text-left"
-              >
-                <span className="flex items-center gap-2.5">
-                  <ImageIcon size={15} aria-hidden="true" />
-                  <span>Insert image</span>
-                </span>
-                <span className="text-[10px] text-[#868e96] font-medium">
-                  Shift+I
-                </span>
-              </button>
-
-              <button
-                type="button"
-                aria-pressed={activeTool === 'laser'}
-                onClick={() => {
-                  onSelectTool('laser')
-                  setMoreOpen(false)
-                }}
-                className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-lg transition-colors cursor-pointer text-left ${
-                  activeTool === 'laser'
-                    ? 'bg-[#e0dfff] text-[#030064]'
-                    : 'hover:bg-[#f3f3f8]'
-                }`}
-              >
-                <span className="flex items-center gap-2.5">
-                  <LaserIcon size={15} aria-hidden="true" />
-                  <span>Laser pointer</span>
-                </span>
-                <span
-                  className={`text-[10px] font-medium ${
-                    activeTool === 'laser' ? 'text-[#5b57d1]' : 'text-[#868e96]'
-                  }`}
-                >
-                  U
-                </span>
-              </button>
-
-              <div className="my-1 h-px bg-[#ececf2]" />
-
-              <button
-                type="button"
-                disabled={!hasSelection}
-                onClick={() => {
-                  onDuplicateSelected()
-                  setMoreOpen(false)
-                }}
-                className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg hover:bg-[#f3f3f8] disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer text-left"
-              >
-                <CopyIcon size={15} aria-hidden="true" />
-                <span>Duplicate selected</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={!hasSelection}
-                onClick={() => {
-                  onDeleteSelected()
-                  setMoreOpen(false)
-                }}
-                className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg hover:bg-[#f3f3f8] disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer text-left"
-              >
-                <TrashIcon size={15} aria-hidden="true" />
-                <span>Delete selected</span>
-              </button>
-
-              <div className="my-1 h-px bg-[#ececf2]" />
-
-              <button
-                type="button"
-                onClick={() => {
-                  onClearCanvas()
-                  setMoreOpen(false)
-                }}
-                className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[#e03131] hover:bg-[#fff5f5] transition-colors cursor-pointer text-left"
-              >
-                <TrashIcon size={15} aria-hidden="true" />
-                <span>Clear canvas</span>
-              </button>
+              {moreItems.map((item) => (
+                <div key={item.label}>
+                  {item.divider && <div className="my-1 h-px bg-[#ececf2]" />}
+                  <button
+                    type="button"
+                    disabled={item.disabled}
+                    aria-pressed={item.active}
+                    onClick={() => {
+                      item.onClick()
+                      setMoreOpen(false)
+                    }}
+                    className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-lg transition-colors cursor-pointer text-left ${
+                      item.danger
+                        ? 'text-[#e03131] hover:bg-[#fff5f5]'
+                        : item.active
+                          ? 'bg-[#e0dfff] text-[#030064]'
+                          : 'hover:bg-[#f3f3f8] disabled:opacity-40 disabled:pointer-events-none'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <item.Icon size={15} aria-hidden="true" />
+                      <span>{item.label}</span>
+                    </span>
+                    {item.shortcut && (
+                      <span
+                        className={`text-[10px] font-medium ${
+                          item.active ? 'text-[#5b57d1]' : 'text-[#868e96]'
+                        }`}
+                      >
+                        {item.shortcut}
+                      </span>
+                    )}
+                  </button>
+                </div>
+              ))}
             </div>
           )}
         </div>

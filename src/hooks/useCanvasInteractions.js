@@ -37,6 +37,13 @@ function getHandleCursor(handle, angle = 0) {
   return CURSOR_STEPS[Math.round(deg / 45) % 4]
 }
 
+function eraseElementAt(list, wx, wy) {
+  const hitIndex = [...list].reverse().findIndex((el) => hitTestElement(el, wx, wy))
+  if (hitIndex === -1) return null
+  const targetIndex = list.length - 1 - hitIndex
+  return list.filter((_, idx) => idx !== targetIndex)
+}
+
 export function useCanvasInteractions({
   canvasRef,
   elements,
@@ -149,16 +156,13 @@ export function useCanvasInteractions({
 
     if (activeTool === 'eraser') {
       canvas.setPointerCapture(event.pointerId)
-      const hitIndex = [...elements].reverse().findIndex((el) => hitTestElement(el, wx, wy))
-      let working = elements
-      let erased = false
-      if (hitIndex !== -1) {
-        const targetIndex = elements.length - 1 - hitIndex
-        working = elements.filter((_, idx) => idx !== targetIndex)
-        erased = true
-        onChangeElements(working)
+      const next = eraseElementAt(elements, wx, wy)
+      if (next) onChangeElements(next)
+      interactionRef.current = {
+        mode: 'erase',
+        working: next ?? elements,
+        erased: Boolean(next),
       }
-      interactionRef.current = { mode: 'erase', working, erased }
       onSelectElement(null)
       return
     }
@@ -288,14 +292,11 @@ export function useCanvasInteractions({
     }
 
     if (interaction.mode === 'erase') {
-      const hitIndex = [...interaction.working]
-        .reverse()
-        .findIndex((el) => hitTestElement(el, wx, wy))
-      if (hitIndex !== -1) {
-        const targetIndex = interaction.working.length - 1 - hitIndex
-        interaction.working = interaction.working.filter((_, idx) => idx !== targetIndex)
+      const next = eraseElementAt(interaction.working, wx, wy)
+      if (next) {
+        interaction.working = next
         interaction.erased = true
-        onChangeElements(interaction.working)
+        onChangeElements(next)
       }
       return
     }

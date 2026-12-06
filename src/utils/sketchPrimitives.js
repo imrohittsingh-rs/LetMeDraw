@@ -109,6 +109,19 @@ export function traceEllipse(ctx, x, y, w, h) {
   )
 }
 
+function drawHatchPass(ctx, x, y, height, diag, step, jitter, rng, reverse) {
+  const yStart = reverse ? y + height + 4 : y - 4
+  const yEnd = reverse ? y - 4 : y + height + 4
+  ctx.beginPath()
+  for (let offset = -height; offset < diag; offset += step) {
+    const j1 = jitter ? (rng() - 0.5) * jitter : 0
+    const j2 = jitter ? (rng() - 0.5) * jitter : 0
+    ctx.moveTo(x + offset + j1, yStart)
+    ctx.lineTo(x + offset - height + j2, yEnd)
+  }
+  ctx.stroke()
+}
+
 export function drawFillPattern(
   ctx,
   bounds,
@@ -141,24 +154,9 @@ export function drawFillPattern(
   ctx.lineCap = 'round'
   ctx.setLineDash([])
 
-  ctx.beginPath()
-  for (let offset = -height; offset < diag; offset += step) {
-    const j1 = jitter ? (rng() - 0.5) * jitter : 0
-    const j2 = jitter ? (rng() - 0.5) * jitter : 0
-    ctx.moveTo(x + offset + j1, y - 4)
-    ctx.lineTo(x + offset - height + j2, y + height + 4)
-  }
-  ctx.stroke()
-
+  drawHatchPass(ctx, x, y, height, diag, step, jitter, rng, false)
   if (fillStyle === 'cross-hatch') {
-    ctx.beginPath()
-    for (let offset = -height; offset < diag; offset += step) {
-      const j1 = jitter ? (rng() - 0.5) * jitter : 0
-      const j2 = jitter ? (rng() - 0.5) * jitter : 0
-      ctx.moveTo(x + offset + j1, y + height + 4)
-      ctx.lineTo(x + offset - height + j2, y - 4)
-    }
-    ctx.stroke()
+    drawHatchPass(ctx, x, y, height, diag, step, jitter, rng, true)
   }
 
   ctx.restore()

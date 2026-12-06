@@ -1,3 +1,5 @@
+import { BsArrowRight, BsCursor, BsCursorFill } from 'react-icons/bs'
+import { FaNoteSticky, FaRegNoteSticky } from 'react-icons/fa6'
 import {
   LuActivity,
   LuAlignCenter,
@@ -17,11 +19,11 @@ import {
   LuItalic,
   LuMenu,
   LuMinus,
+  LuMousePointerClick,
   LuPencil,
   LuPlus,
   LuRedo2,
   LuSlidersHorizontal,
-  LuMousePointerClick ,
   LuSpline,
   LuTrash2,
   LuUndo2,
@@ -43,6 +45,7 @@ import {
   PiTriangle,
   PiTriangleFill,
 } from 'react-icons/pi'
+import { RiPencilFill, RiPencilLine } from 'react-icons/ri'
 import {
   TbBorderCornerRounded,
   TbBorderCornerSquare,
@@ -55,9 +58,6 @@ import {
 } from 'react-icons/tb'
 
 export {
-  LuAlignCenter as AlignCenterIcon,
-  LuAlignLeft as AlignLeftIcon,
-  LuAlignRight as AlignRightIcon,
   LuArrowDown as ArrowDownIcon,
   LuArrowDownToLine as SendToBackIcon,
   LuArrowUp as ArrowUpIcon,
@@ -71,18 +71,14 @@ export {
   LuItalic as ItalicIcon,
   LuMenu as MenuIcon,
   LuMinus as MinusIcon,
+  LuMousePointerClick as LaserIcon,
   LuPlus as PlusIcon,
   LuRedo2 as RedoIcon,
   LuSlidersHorizontal as SlidersIcon,
-  LuMousePointerClick as LaserIcon,
   LuTrash2 as TrashIcon,
   LuUndo2 as UndoIcon,
   TbScribble as ScribbleIcon,
 }
-
-import { RiPencilLine, RiPencilFill } from "react-icons/ri";
-import { FaRegNoteSticky, FaNoteSticky } from "react-icons/fa6";
-import { BsArrowRight, BsCursor, BsCursorFill } from "react-icons/bs";
 
 // Whiteboard tools
 export function ToolIcon({ toolId, active = false, size = 17, className }) {

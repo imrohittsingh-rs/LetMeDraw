@@ -12,6 +12,33 @@ import {
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
 import { measureTextBox } from './utils/textUtils'
 
+const INHERITED_STYLE_KEYS = [
+  'strokeColor',
+  'fillStyle',
+  'strokeWidth',
+  'strokeStyle',
+  'sloppiness',
+  'edges',
+  'opacity',
+  'fontFamily',
+  'fontSize',
+  'fontWeight',
+  'fontStyle',
+  'textAlign',
+]
+
+const PROPERTY_TOOLS = new Set([
+  'rectangle',
+  'diamond',
+  'triangle',
+  'circle',
+  'arrow',
+  'line',
+  'pen',
+  'text',
+  'note',
+])
+
 export function App() {
   const canvasApiRef = useRef(null)
   const imageInputRef = useRef(null)
@@ -51,26 +78,18 @@ export function App() {
           : defaultStyle.backgroundColor,
       }
     }
-    return {
-      strokeColor: selectedElement.strokeColor ?? defaultStyle.strokeColor,
+    const resolved = {
       backgroundColor:
         selectedElement.backgroundColor ??
         (selectedElement.type === 'text'
           ? defaultStyle.textBackgroundColor
           : defaultStyle.backgroundColor),
-      fillStyle: selectedElement.fillStyle ?? defaultStyle.fillStyle,
-      strokeWidth: selectedElement.strokeWidth ?? defaultStyle.strokeWidth,
-      strokeStyle: selectedElement.strokeStyle ?? defaultStyle.strokeStyle,
-      sloppiness: selectedElement.sloppiness ?? defaultStyle.sloppiness,
-      edges: selectedElement.edges ?? defaultStyle.edges,
-      opacity: selectedElement.opacity ?? defaultStyle.opacity,
-      fontFamily: selectedElement.fontFamily ?? defaultStyle.fontFamily,
-      fontSize: selectedElement.fontSize ?? defaultStyle.fontSize,
-      fontWeight: selectedElement.fontWeight ?? defaultStyle.fontWeight,
-      fontStyle: selectedElement.fontStyle ?? defaultStyle.fontStyle,
-      textAlign: selectedElement.textAlign ?? defaultStyle.textAlign,
       textBackgroundColor: defaultStyle.textBackgroundColor,
     }
+    for (const key of INHERITED_STYLE_KEYS) {
+      resolved[key] = selectedElement[key] ?? defaultStyle[key]
+    }
+    return resolved
   }, [defaultStyle, isTextMode, selectedElement])
 
   // Save current state to history and clear future history if necessary
@@ -185,19 +204,7 @@ export function App() {
     setSelectedId(null)
   }, [commitElements, elements.length])
 
-  const showProperties =
-    Boolean(selectedElement) ||
-    [
-      'rectangle',
-      'diamond',
-      'triangle',
-      'circle',
-      'arrow',
-      'line',
-      'pen',
-      'text',
-      'note',
-    ].includes(activeTool)
+  const showProperties = Boolean(selectedElement) || PROPERTY_TOOLS.has(activeTool)
 
   const handleResetView = useCallback(() => {
     setPan({ x: 0, y: 0 })

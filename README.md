@@ -22,10 +22,11 @@
 
 ## Features
 
-- **Drawing tools:** Pen, rectangle, diamond, ellipse, arrow, line, text, sticky note, eraser, selection, and hand (pan)
-- **Custom styling:** Stroke/background colors, hachure/cross-hatch/solid fills, stroke width & style, sloppiness levels (`Architect`, `Artist`, `Cartoonist`), sharp/round edges, opacity, and layer ordering
-- **Canvas navigation:** Smooth pan and zoom (`Space + Drag`, `Ctrl/Cmd + Wheel`, or bottom-left zoom controls) plus an optional dot grid
-- **Editing & export:** Move/resize elements, double-click inline text and sticky-note editing, 50-step undo/redo history, and PNG export
+- **Tools:** Pen, rectangle, diamond, triangle, ellipse, arrow, line, text, sticky note, image insert, laser pointer, eraser, selection, and hand (pan)
+- **Styling:** Stroke and background colors, fills (`Hachure`, `Cross-hatch`, `Solid`), stroke width/style, sloppiness, sharp/round edges, opacity, and layer order
+- **Text:** Double-click to create or edit, font family, size (`S`–`XL`), bold, italic, alignment, and text background color
+- **Transforms:** Move, resize from corners or edges, and rotate elements
+- **Navigation & export:** Pan and zoom, optional dot grid, 50-step undo/redo, mobile bottom toolbar, and PNG export
 
 ## Getting Started
 
@@ -49,10 +50,11 @@ npm run dev
 
 | Shortcut | Action |
 | --- | --- |
-| `H` `V` `R` `D` `O` `A` `L` `P` `T` `N` `E` | Switch tools (Hand, Select, Rectangle, Diamond, Ellipse, Arrow, Line, Pen, Text, Note, Eraser) |
+| `H` `V` `R` `D` `G` `O` `A` `L` `P` `T` `N` `E` `U` | Switch tools (Hand, Select, Rectangle, Diamond, Triangle, Ellipse, Arrow, Line, Pen, Text, Note, Eraser, Laser) |
+| `Shift + I` | Insert image |
 | `Space` + Drag | Temporary pan |
-| `Shift` + Drag | Constrain aspect ratio or 45° angle |
-| `Double-Click` | Edit existing text or sticky note |
+| `Shift` + Drag | Constrain aspect ratio, 45° line angle, or 15° rotation snap |
+| `Double-Click` | Create text at cursor or edit existing text / sticky note |
 | `Ctrl/Cmd + Z` / `Y` | Undo / Redo |
 | `Ctrl/Cmd + D` | Duplicate selected element |
 | `Delete` / `Backspace` | Delete selected element |
@@ -69,29 +71,38 @@ letmedraw/
 ├── public/
 │   ├── banner.svg                    # README header banner
 │   ├── favicon.svg                   # App icon
+│   ├── preview.png                   # README preview screenshot
 │   └── cursors/
+│       ├── laser.svg                 # Custom laser pointer cursor icon
 │       └── pen.svg                   # Custom pen cursor icon
 └── src/
     ├── main.jsx                      # React root mount + global CSS import
-    ├── global.css                    # Tailwind import, viewport lock, slider, cursor & grid styles
-    ├── App.jsx                       # Top-level state, history, style updates, layout
+    ├── global.css                    # Tailwind import, viewport lock, slider, cursor, laser & grid styles
+    ├── App.jsx                       # Top-level state, history, style updates, image insert, layout
     ├── constants/
-    │   └── canvasDefaults.js         # Tool definitions, swatches, style defaults, limits
+    │   └── canvasDefaults.js         # Tool definitions, swatches, font/style defaults, limits
     ├── hooks/
-    │   ├── useCanvasInteractions.js  # Pointer, drag, resize, erase, pan, wheel, draft logic
-    │   └── useKeyboardShortcuts.js   # Global keyboard & canvas zoom shortcuts
+    │   ├── useCanvasInteractions.js  # Pointer orchestration, laser trail, hover resize cursors
+    │   ├── useInlineDrafts.js        # Floating text & sticky-note draft state and commit logic
+    │   ├── useKeyboardShortcuts.js   # Global keyboard, tool, image insert & zoom shortcuts
+    │   ├── useOutsideClick.js        # Shared pointerdown outside-click hook for menus/popovers
+    │   └── useViewportNavigation.js  # Spacebar pan, wheel zoom/pan & screen-to-world coordinates
     ├── utils/
-    │   ├── geometry.js               # Bounding boxes and hit-testing (elements & handles)
-    │   ├── sketchPrimitives.js       # Seeded RNG, fill patterns, sketchy lines, text wrap
-    │   └── canvasRenderer.js         # Renders elements and selection boxes to 2D context
+    │   ├── canvasRenderer.js         # Renders shapes, text, images, notes & selection/rotate box
+    │   ├── elementTransforms.js      # Pure create, move, resize & rotate transforms
+    │   ├── geometry.js               # Bounding boxes, rotation math & hit-testing (elements/handles)
+    │   ├── sketchPrimitives.js       # Seeded RNG, fill patterns, sketchy lines, polygons & text wrap
+    │   └── textUtils.js              # Font CSS/canvas builders and measured text box sizing
     └── components/
-        ├── BottomControls.jsx        # Fixed bottom-left Undo/Redo/Zoom + mobile Style toggle
+        ├── BottomControls.jsx        # Desktop bottom-left Undo/Redo/Zoom controls
         ├── CanvasIcons.jsx           # React Icons imports and tool/property icon wrappers
-        ├── ColorSwatchRow.jsx        # Reusable swatch + custom color input row
+        ├── ColorPickerRow.jsx        # Reusable color swatch + custom color picker row
         ├── InlineEditors.jsx         # Floating text and sticky-note textarea overlays
-        ├── PropertiesPanel.jsx       # Left floating inspector for shape & note styling
-        ├── ToolTip.jsx               # Hover tooltip badge (top/bottom & left/center/right)
+        ├── MobileControls.jsx        # Mobile bottom dock, shape sub-bar & anchored style popovers
+        ├── PropertiesPanel.jsx       # Desktop left inspector for shape, text & note properties
+        ├── StyleOptions.jsx          # Shared shape & text style option controls, opacity & layers
+        ├── ToolTip.jsx               # Hover tooltip badge (desktop)
         ├── TopMenu.jsx               # Top-left hamburger menu (Export, Grid, Reset, Clear)
-        ├── TopToolbar.jsx            # Top-center tool dock (tools and More menu)
-        └── WhiteboardCanvas.jsx      # Canvas lifecycle, DPR render loop, PNG export
+        ├── TopToolbar.jsx            # Desktop top-center tool dock and More options menu
+        └── WhiteboardCanvas.jsx      # Canvas lifecycle, DPR render loop, laser SVG overlay & PNG export
 ```

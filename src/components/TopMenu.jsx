@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
+import { useOutsideClick } from '../hooks/useOutsideClick'
 import { DownloadIcon, GridIcon, MenuIcon, TrashIcon } from './CanvasIcons'
 import TooltipBadge from './ToolTip'
 
@@ -11,18 +12,9 @@ export function TopMenu({
 }) {
   const [open, setOpen] = useState(false)
   const menuRef = useRef(null)
+  const closeMenu = useCallback(() => setOpen(false), [])
 
-  // close the menu when clicked outside of it
-  useEffect(() => {
-    if (!open) return
-    const handleOutside = (event) => {
-      if (menuRef.current && !menuRef.current.contains(event.target)) {
-        setOpen(false)
-      }
-    }
-    window.addEventListener('pointerdown', handleOutside)
-    return () => window.removeEventListener('pointerdown', handleOutside)
-  }, [open])
+  useOutsideClick(menuRef, open, closeMenu)
 
   return (
     <div ref={menuRef} className="fixed top-3 left-3 sm:top-4 sm:left-4 z-30">
