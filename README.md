@@ -14,7 +14,7 @@
 
 ## Live Demo
 
-[Try LetMeDraw](https://letmedraw.vercel.app/)
+[Try LetMeDraw](https://let-me-draw.vercel.app/)
 
 ## Preview
 
