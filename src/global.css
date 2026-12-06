@@ -64,3 +64,7 @@
   background-image: radial-gradient(#d8dce3 1px, transparent 1px);
   background-size: 20px 20px;
 }
+
+.cursor-pen {
+  cursor: url("/cursors/pen.svg") 3 21, crosshair;
+}
