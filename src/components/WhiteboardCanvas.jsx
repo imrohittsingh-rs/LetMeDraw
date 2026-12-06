@@ -162,6 +162,9 @@ export function WhiteboardCanvas({
   const editingNote = noteDraft
     ? elements.find((el) => el.id === noteDraft.id)
     : null
+  const editingText = textDraft?.id
+    ? elements.find((el) => el.id === textDraft.id)
+    : null
 
   return (
     <div
@@ -185,6 +188,7 @@ export function WhiteboardCanvas({
         textDraft={textDraft}
         noteDraft={noteDraft}
         editingNote={editingNote}
+        editingText={editingText}
         textInputRef={textInputRef}
         noteInputRef={noteInputRef}
         styleProps={styleProps}

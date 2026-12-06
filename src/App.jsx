@@ -10,6 +10,7 @@ import {
   MAX_HISTORY_STEPS,
 } from './constants/canvasDefaults'
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
+import { measureTextBox } from './utils/textUtils'
 
 export function App() {
   const canvasApiRef = useRef(null)
@@ -48,6 +49,11 @@ export function App() {
       sloppiness: selectedElement.sloppiness ?? defaultStyle.sloppiness,
       edges: selectedElement.edges ?? defaultStyle.edges,
       opacity: selectedElement.opacity ?? defaultStyle.opacity,
+      fontFamily: selectedElement.fontFamily ?? defaultStyle.fontFamily,
+      fontSize: selectedElement.fontSize ?? defaultStyle.fontSize,
+      fontWeight: selectedElement.fontWeight ?? defaultStyle.fontWeight,
+      fontStyle: selectedElement.fontStyle ?? defaultStyle.fontStyle,
+      textAlign: selectedElement.textAlign ?? defaultStyle.textAlign,
     }
   }, [defaultStyle, selectedElement])
 
@@ -90,9 +96,15 @@ export function App() {
     (patch) => {
       setDefaultStyle((prev) => ({ ...prev, ...patch }))
       if (!selectedId) return
-      const nextElements = elements.map((el) =>
-        el.id === selectedId ? { ...el, ...patch } : el,
-      )
+      const nextElements = elements.map((el) => {
+        if (el.id !== selectedId) return el
+        const updated = { ...el, ...patch }
+        if (el.type === 'text') {
+          const { width, height } = measureTextBox(updated.text || '', updated)
+          return { ...updated, width, height }
+        }
+        return updated
+      })
       commitElements(nextElements)
     },
     [commitElements, elements, selectedId],
@@ -150,6 +162,10 @@ export function App() {
     commitElements([])
     setSelectedId(null)
   }, [commitElements, elements.length])
+
+  const isTextMode = selectedElement
+    ? selectedElement.type === 'text'
+    : activeTool === 'text'
 
   const showProperties =
     Boolean(selectedElement) ||
@@ -233,8 +249,11 @@ export function App() {
         <PropertiesPanel
           styleProps={activeStyleProps}
           hasSelection={Boolean(selectedElement)}
+          isTextMode={isTextMode}
           onUpdateStyle={handleUpdateStyle}
           onLayerAction={handleLayerAction}
+          onDuplicateSelected={handleDuplicateSelected}
+          onDeleteSelected={handleDeleteSelected}
         />
       )}
 
@@ -272,6 +291,7 @@ export function App() {
         activeTool={activeTool}
         hasSelection={Boolean(selectedElement)}
         showProperties={showProperties}
+        isTextMode={isTextMode}
         styleProps={activeStyleProps}
         canUndo={canUndo}
         canRedo={canRedo}

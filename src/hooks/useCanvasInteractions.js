@@ -6,6 +6,7 @@ import {
   hitTestResizeHandle,
   normalizeRect,
 } from '../utils/geometry'
+import { measureTextBox } from '../utils/textUtils'
 
 const MONTHS = [
   'Jan',
@@ -44,6 +45,7 @@ export function useCanvasInteractions({
   const textInputRef = useRef(null)
   const noteInputRef = useRef(null)
   const interactionRef = useRef(null)
+  const suppressNextPointerDownRef = useRef(false)
 
   const [draftElement, setDraftElement] = useState(null)
   const [textDraft, setTextDraft] = useState(null)
@@ -136,23 +138,23 @@ export function useCanvasInteractions({
 
   const commitTextDraft = () => {
     if (!textDraft) return
+    suppressNextPointerDownRef.current = true
+    setTimeout(() => {
+      suppressNextPointerDownRef.current = false
+    }, 0)
+
     const trimmed = textDraft.value.trim()
     if (textDraft.id) {
-      if (trimmed) {
-        const fontSize = Math.max(16, (styleProps.strokeWidth || 3) * 5 + 8)
-        const lines = textDraft.value.split('\n')
-        const maxChars = Math.max(...lines.map((l) => l.length), 1)
+      if (!trimmed) {
+        onCommitElements(elements.filter((el) => el.id !== textDraft.id))
+        onSelectElement(null)
+      } else {
         onCommitElements(
-          elements.map((el) =>
-            el.id === textDraft.id
-              ? {
-                  ...el,
-                  text: textDraft.value,
-                  width: maxChars * fontSize * 0.62,
-                  height: lines.length * fontSize * 1.3,
-                }
-              : el,
-          ),
+          elements.map((el) => {
+            if (el.id !== textDraft.id) return el
+            const { width, height } = measureTextBox(textDraft.value, el)
+            return { ...el, text: textDraft.value, width, height }
+          }),
         )
       }
       setTextDraft(null)
@@ -160,16 +162,14 @@ export function useCanvasInteractions({
     }
 
     if (trimmed) {
-      const fontSize = Math.max(16, (styleProps.strokeWidth || 3) * 5 + 8)
-      const lines = textDraft.value.split('\n')
-      const maxChars = Math.max(...lines.map((l) => l.length), 1)
+      const { width, height } = measureTextBox(textDraft.value, styleProps)
       const newElement = {
         id: crypto.randomUUID(),
         type: 'text',
         x: textDraft.wx,
         y: textDraft.wy,
-        width: maxChars * fontSize * 0.62,
-        height: lines.length * fontSize * 1.3,
+        width,
+        height,
         text: textDraft.value,
         seed: Math.floor(Math.random() * 100000),
         ...styleProps,
@@ -194,6 +194,10 @@ export function useCanvasInteractions({
   }
 
   const handlePointerDown = (event) => {
+    if (suppressNextPointerDownRef.current) {
+      suppressNextPointerDownRef.current = false
+      return
+    }
     if (textDraft) {
       commitTextDraft()
       return
@@ -224,14 +228,25 @@ export function useCanvasInteractions({
     if (event.pointerType === 'mouse' && event.button !== 0) return
 
     if (activeTool === 'text') {
-      const rect = canvas.getBoundingClientRect()
-      setTextDraft({
-        wx,
-        wy,
-        sx: event.clientX - rect.left,
-        sy: event.clientY - rect.top,
-        value: '',
-      })
+      const existingText = [...elements]
+        .reverse()
+        .find((el) => el.type === 'text' && hitTestElement(el, wx, wy))
+      if (existingText) {
+        onSelectElement(existingText.id)
+        setTextDraft({
+          id: existingText.id,
+          wx: existingText.x,
+          wy: existingText.y,
+          value: existingText.text || '',
+        })
+      } else {
+        onSelectElement(null)
+        setTextDraft({
+          wx,
+          wy,
+          value: '',
+        })
+      }
       return
     }
 
@@ -574,25 +589,30 @@ export function useCanvasInteractions({
           (el.type === 'note' || el.type === 'text') &&
           hitTestElement(el, wx, wy),
       )
-    if (!hit) return
 
-    if (hit.type === 'note') {
+    if (hit?.type === 'note') {
       onSelectElement(hit.id)
       setNoteDraft({ id: hit.id, value: hit.text || '' })
       return
     }
 
-    if (hit.type === 'text') {
+    if (hit?.type === 'text') {
       onSelectElement(hit.id)
       setTextDraft({
         id: hit.id,
         wx: hit.x,
         wy: hit.y,
-        sx: hit.x * zoom + pan.x,
-        sy: hit.y * zoom + pan.y,
         value: hit.text || '',
       })
+      return
     }
+
+    onSelectElement(null)
+    setTextDraft({
+      wx,
+      wy,
+      value: '',
+    })
   }
 
   return {

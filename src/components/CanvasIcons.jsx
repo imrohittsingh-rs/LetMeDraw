@@ -1,15 +1,22 @@
 import {
   LuActivity,
+  LuAlignCenter,
+  LuAlignLeft,
+  LuAlignRight,
   LuArrowDown,
   LuArrowDownToLine,
   LuArrowUp,
   LuArrowUpToLine,
+  LuBold,
+  LuCode,
   LuCopy,
   LuDownload,
   LuEllipsisVertical,
   LuGrid2X2,
+  LuItalic,
   LuMenu,
   LuMinus,
+  LuPencil,
   LuPlus,
   LuRedo2,
   LuSlidersHorizontal,
@@ -44,14 +51,19 @@ import {
 } from 'react-icons/tb'
 
 export {
+  LuAlignCenter as AlignCenterIcon,
+  LuAlignLeft as AlignLeftIcon,
+  LuAlignRight as AlignRightIcon,
   LuArrowDown as ArrowDownIcon,
   LuArrowDownToLine as SendToBackIcon,
   LuArrowUp as ArrowUpIcon,
   LuArrowUpToLine as BringToFrontIcon,
+  LuBold as BoldIcon,
   LuCopy as CopyIcon,
   LuDownload as DownloadIcon,
   LuEllipsisVertical as MoreVerticalIcon,
   LuGrid2X2 as GridIcon,
+  LuItalic as ItalicIcon,
   LuMenu as MenuIcon,
   LuMinus as MinusIcon,
   LuPlus as PlusIcon,
@@ -143,4 +155,33 @@ export function EdgesIcon({ edgeId, size = 16, className }) {
   }
   const Icon = map[edgeId] ?? TbBorderCornerRounded
   return <Icon size={size} className={className} aria-hidden="true" />
+}
+
+// Font family icons
+export function FontFamilyIcon({ familyId, size = 16 }) {
+  if (familyId === 'hand') return <LuPencil size={size} aria-hidden="true" />
+  if (familyId === 'mono') return <LuCode size={size} aria-hidden="true" />
+  if (familyId === 'serif') {
+    return (
+      <span className="font-serif font-semibold text-[15px] leading-none" aria-hidden="true">
+        A
+      </span>
+    )
+  }
+  return (
+    <span className="font-sans font-medium text-[15px] leading-none" aria-hidden="true">
+      A
+    </span>
+  )
+}
+
+// Text alignment icons
+export function TextAlignIcon({ align, size = 16 }) {
+  const map = {
+    left: LuAlignLeft,
+    center: LuAlignCenter,
+    right: LuAlignRight,
+  }
+  const Icon = map[align] ?? LuAlignLeft
+  return <Icon size={size} aria-hidden="true" />
 }

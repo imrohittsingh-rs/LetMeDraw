@@ -1,7 +1,10 @@
+import { getFontFamilyCss, measureTextBox } from '../utils/textUtils'
+
 export function InlineEditors({
   textDraft,
   noteDraft,
   editingNote,
+  editingText,
   textInputRef,
   noteInputRef,
   styleProps,
@@ -13,7 +16,11 @@ export function InlineEditors({
   onCancelTextDraft,
   onCommitNoteDraft,
 }) {
-  const fontSize = Math.max(16, (styleProps.strokeWidth || 3) * 5 + 8)
+  const activeTextStyle = editingText || styleProps
+  const textFontSize = activeTextStyle.fontSize || 20
+  const measured = textDraft
+    ? measureTextBox(textDraft.value || ' ', activeTextStyle)
+    : null
 
   return (
     <>
@@ -27,22 +34,29 @@ export function InlineEditors({
             if (e.key === 'Escape') {
               e.preventDefault()
               onCancelTextDraft()
-            } else if (e.key === 'Enter' && !e.shiftKey) {
+            } else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
               e.preventDefault()
               onCommitTextDraft()
             }
           }}
           placeholder="Type..."
-          rows={1}
+          wrap="off"
           style={{
-            left: `${textDraft.sx}px`,
-            top: `${textDraft.sy}px`,
-            color: styleProps.strokeColor,
-            fontSize: `${fontSize * zoom}px`,
-            fontFamily:
-              '"Segoe Print", "Bradley Hand", "Assistant", sans-serif',
+            left: `${textDraft.wx * zoom + pan.x}px`,
+            top: `${textDraft.wy * zoom + pan.y}px`,
+            width: `${Math.max(120, measured.width + 18) * zoom}px`,
+            height: `${Math.max(textFontSize * 1.3 + 4, measured.height + 4) * zoom}px`,
+            color: activeTextStyle.strokeColor || '#1e1e1e',
+            opacity: (activeTextStyle.opacity ?? 100) / 100,
+            fontSize: `${textFontSize * zoom}px`,
+            fontFamily: getFontFamilyCss(activeTextStyle.fontFamily),
+            fontWeight: activeTextStyle.fontWeight === 'bold' ? 700 : 500,
+            fontStyle:
+              activeTextStyle.fontStyle === 'italic' ? 'italic' : 'normal',
+            textAlign: activeTextStyle.textAlign || 'left',
+            lineHeight: 1.3,
           }}
-          className="fixed z-30 min-w-[120px] bg-transparent border border-[#5b57d1]/50 rounded px-1 py-0.5 outline-none resize-none leading-tight"
+          className="absolute z-30 bg-transparent border border-[#5b57d1]/50 rounded px-0.5 py-0 outline-none resize-none overflow-hidden"
         />
       )}
 

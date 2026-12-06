@@ -1,4 +1,5 @@
 import { getElementBounds } from './geometry'
+import { buildCanvasFont } from './textUtils'
 import {
   createRng,
   drawFillPattern,
@@ -168,14 +169,22 @@ export function renderElement(ctx, el, imageCache, editingId = null) {
       ctx.stroke()
     }
   } else if (el.type === 'text' && el.text && el.id !== editingId) {
-    const fontSize = Math.max(16, (el.strokeWidth || 3) * 5 + 8)
-    ctx.font = `500 ${fontSize}px "Segoe Print", "Bradley Hand", "Assistant", sans-serif`
-    ctx.textBaseline = 'top'
-    ctx.fillStyle = el.strokeColor || '#1e1e1e'
-    const lines = el.text.split('\n')
+    const fontSize = el.fontSize || 20
+    const align = el.textAlign || 'left'
     const lineHeight = fontSize * 1.3
-    lines.forEach((line, index) => {
-      ctx.fillText(line, el.x, el.y + index * lineHeight)
+    const xAnchor =
+      align === 'center'
+        ? el.x + bounds.width / 2
+        : align === 'right'
+          ? el.x + bounds.width
+          : el.x
+
+    ctx.font = buildCanvasFont(el)
+    ctx.textBaseline = 'top'
+    ctx.textAlign = align
+    ctx.fillStyle = el.strokeColor || '#1e1e1e'
+    el.text.split('\n').forEach((line, index) => {
+      ctx.fillText(line, xAnchor, el.y + index * lineHeight)
     })
   } else if (el.type === 'note') {
     const radius = Math.min(14, Math.min(width, height) * 0.08)

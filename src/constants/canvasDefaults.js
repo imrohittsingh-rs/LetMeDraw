@@ -57,6 +57,42 @@ export const EDGE_STYLES = [
   { id: 'round', label: 'Round' },
 ]
 
+export const FONT_FAMILIES = [
+  {
+    id: 'hand',
+    label: 'Hand-drawn',
+    css: '"Segoe Print", "Bradley Hand", "Caveat", cursive',
+  },
+  {
+    id: 'sans',
+    label: 'Normal',
+    css: '"Assistant", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+  },
+  {
+    id: 'mono',
+    label: 'Code',
+    css: '"JetBrains Mono", "Cascadia Code", Consolas, monospace',
+  },
+  {
+    id: 'serif',
+    label: 'Serif',
+    css: 'Georgia, "Times New Roman", serif',
+  },
+]
+
+export const FONT_SIZES = [
+  { id: 's', label: 'S', value: 16 },
+  { id: 'm', label: 'M', value: 20 },
+  { id: 'l', label: 'L', value: 28 },
+  { id: 'xl', label: 'XL', value: 36 },
+]
+
+export const TEXT_ALIGNMENTS = [
+  { id: 'left', label: 'Left' },
+  { id: 'center', label: 'Center' },
+  { id: 'right', label: 'Right' },
+]
+
 export const DEFAULT_STYLE = {
   strokeColor: '#1e1e1e',
   backgroundColor: '#ffc9c9',
@@ -66,6 +102,11 @@ export const DEFAULT_STYLE = {
   sloppiness: 1,
   edges: 'round',
   opacity: 100,
+  fontFamily: 'hand',
+  fontSize: 20,
+  fontWeight: 'normal',
+  fontStyle: 'normal',
+  textAlign: 'left',
 }
 
 export const MAX_HISTORY_STEPS = 50
