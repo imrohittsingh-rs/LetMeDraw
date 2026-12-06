@@ -61,7 +61,7 @@ export const DEFAULT_STYLE = {
   strokeColor: '#1e1e1e',
   backgroundColor: '#ffc9c9',
   fillStyle: 'hachure',
-  strokeWidth: 5,
+  strokeWidth: 1.5,
   strokeStyle: 'solid',
   sloppiness: 1,
   edges: 'round',
