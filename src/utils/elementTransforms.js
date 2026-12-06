@@ -1,5 +1,5 @@
 import { MIN_NOTE_HEIGHT, MIN_NOTE_WIDTH } from '../constants/canvasDefaults'
-import { normalizeRect } from './geometry'
+import { normalizeRect, rotatePoint, toLocalPoint } from './geometry'
 import { measureTextBox } from './textUtils'
 
 const MONTHS = [
@@ -29,6 +29,7 @@ export function createShapeDraft(tool, wx, wy, styleProps) {
     y: wy,
     width: 0,
     height: 0,
+    angle: 0,
     seed: Math.floor(Math.random() * 100000),
     ...styleProps,
   }
@@ -60,7 +61,33 @@ export function moveElementBy(orig, dx, dy) {
   return { ...orig, x: orig.x + dx, y: orig.y + dy }
 }
 
+export function rotateElementTo({ initialAngle, startPointerAngle, cx, cy }, wx, wy, shiftKey) {
+  const currentAngle = Math.atan2(wy - cy, wx - cx)
+  let nextAngle = initialAngle + (currentAngle - startPointerAngle)
+  if (shiftKey) {
+    const snap = Math.PI / 12 // 15-degree increments
+    nextAngle = Math.round(nextAngle / snap) * snap
+  }
+  return nextAngle
+}
+
+function repositionForRotation(initialBounds, newLocalX, newLocalY, newW, newH, angle) {
+  if (!angle) return { x: newLocalX, y: newLocalY }
+  const initCx = initialBounds.x + initialBounds.width / 2
+  const initCy = initialBounds.y + initialBounds.height / 2
+  const newLocalCx = newLocalX + newW / 2
+  const newLocalCy = newLocalY + newH / 2
+  const worldCenter = rotatePoint(newLocalCx, newLocalCy, initCx, initCy, angle)
+  return {
+    x: worldCenter.x - newW / 2,
+    y: worldCenter.y - newH / 2,
+  }
+}
+
 export function resizeElementTo({ initialBounds, handle, initialEl }, wx, wy) {
+  const angle = initialEl.angle || 0
+  const local = toLocalPoint(initialEl, wx, wy)
+
   if (initialEl.type === 'text') {
     const initW = Math.max(1, initialBounds.width)
     const initH = Math.max(1, initialBounds.height)
@@ -70,14 +97,14 @@ export function resizeElementTo({ initialBounds, handle, initialEl }, wx, wy) {
     const hasY = handle.includes('n') || handle.includes('s')
 
     const newW = handle.includes('e')
-      ? Math.max(12, wx - initialBounds.x)
+      ? Math.max(12, local.x - initialBounds.x)
       : handle.includes('w')
-        ? Math.max(12, initialBounds.x + initW - wx)
+        ? Math.max(12, initialBounds.x + initW - local.x)
         : initW
     const newH = handle.includes('s')
-      ? Math.max(12, wy - initialBounds.y)
+      ? Math.max(12, local.y - initialBounds.y)
       : handle.includes('n')
-        ? Math.max(12, initialBounds.y + initH - wy)
+        ? Math.max(12, initialBounds.y + initH - local.y)
         : initH
 
     const scale =
@@ -93,10 +120,25 @@ export function resizeElementTo({ initialBounds, handle, initialEl }, wx, wy) {
       fontSize: nextFontSize,
     })
 
+    const localX = handle.includes('w')
+      ? initialBounds.x + initW - measured.width
+      : initialBounds.x
+    const localY = handle.includes('n')
+      ? initialBounds.y + initH - measured.height
+      : initialBounds.y
+    const pos = repositionForRotation(
+      initialBounds,
+      localX,
+      localY,
+      measured.width,
+      measured.height,
+      angle,
+    )
+
     return {
       ...initialEl,
-      x: handle.includes('w') ? initialBounds.x + initW - measured.width : initialBounds.x,
-      y: handle.includes('n') ? initialBounds.y + initH - measured.height : initialBounds.y,
+      x: pos.x,
+      y: pos.y,
       width: measured.width,
       height: measured.height,
       fontSize: nextFontSize,
@@ -107,32 +149,34 @@ export function resizeElementTo({ initialBounds, handle, initialEl }, wx, wy) {
   const minHeight = initialEl.type === 'note' ? MIN_NOTE_HEIGHT : 8
   let { x, y, width, height } = initialBounds
 
-  if (handle.includes('e')) width = Math.max(minWidth, wx - x)
-  if (handle.includes('s')) height = Math.max(minHeight, wy - y)
+  if (handle.includes('e')) width = Math.max(minWidth, local.x - x)
+  if (handle.includes('s')) height = Math.max(minHeight, local.y - y)
   if (handle.includes('w')) {
     const right = x + width
-    x = Math.min(wx, right - minWidth)
+    x = Math.min(local.x, right - minWidth)
     width = right - x
   }
   if (handle.includes('n')) {
     const bottom = y + height
-    y = Math.min(wy, bottom - minHeight)
+    y = Math.min(local.y, bottom - minHeight)
     height = bottom - y
   }
+
+  const pos = repositionForRotation(initialBounds, x, y, width, height, angle)
 
   if (initialEl.type === 'line' || initialEl.type === 'arrow') {
     const flipX = initialEl.width < 0
     const flipY = initialEl.height < 0
     return {
       ...initialEl,
-      x: flipX ? x + width : x,
-      y: flipY ? y + height : y,
+      x: flipX ? pos.x + width : pos.x,
+      y: flipY ? pos.y + height : pos.y,
       width: flipX ? -width : width,
       height: flipY ? -height : height,
     }
   }
 
-  return { ...initialEl, x, y, width, height }
+  return { ...initialEl, x: pos.x, y: pos.y, width, height }
 }
 
 export function updateDrawDraft(draft, startX, startY, wx, wy, shiftKey) {

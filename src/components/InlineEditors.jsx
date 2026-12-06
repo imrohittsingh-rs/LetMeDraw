@@ -59,6 +59,10 @@ export function InlineEditors({
               activeTextStyle.fontStyle === 'italic' ? 'italic' : 'normal',
             textAlign: activeTextStyle.textAlign || 'left',
             lineHeight: 1.2,
+            transform: editingText?.angle
+              ? `rotate(${editingText.angle}rad)`
+              : undefined,
+            transformOrigin: 'center center',
           }}
           className="absolute z-30 border border-[#5b57d1]/50 rounded px-0.5 py-0 outline-none resize-none overflow-hidden"
         />

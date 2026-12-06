@@ -4,25 +4,37 @@ import {
   finalizeNoteDraft,
   moveElementBy,
   resizeElementTo,
+  rotateElementTo,
   updateDrawDraft,
 } from '../utils/elementTransforms'
 import {
   getElementBounds,
+  getElementCenter,
   hitTestElement,
   hitTestResizeHandle,
 } from '../utils/geometry'
 import { useInlineDrafts } from './useInlineDrafts'
 import { useViewportNavigation } from './useViewportNavigation'
 
-const HANDLE_CURSORS = {
-  nw: 'nwse-resize',
-  se: 'nwse-resize',
-  ne: 'nesw-resize',
-  sw: 'nesw-resize',
-  n: 'ns-resize',
-  s: 'ns-resize',
-  e: 'ew-resize',
-  w: 'ew-resize',
+const HANDLE_BASE_DEG = {
+  e: 0,
+  se: 45,
+  s: 90,
+  sw: 135,
+  w: 180,
+  nw: 225,
+  n: 270,
+  ne: 315,
+}
+
+const CURSOR_STEPS = ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize']
+
+function getHandleCursor(handle, angle = 0) {
+  if (handle === 'rotate') return 'grab'
+  const base = HANDLE_BASE_DEG[handle]
+  if (base === undefined) return 'default'
+  const deg = (((base + (angle * 180) / Math.PI) % 180) + 180) % 180
+  return CURSOR_STEPS[Math.round(deg / 45) % 4]
 }
 
 export function useCanvasInteractions({
@@ -132,9 +144,25 @@ export function useCanvasInteractions({
     if (activeTool === 'select') {
       const currentSelected = elements.find((el) => el.id === selectedId)
       const handle = currentSelected ? hitTestResizeHandle(currentSelected, wx, wy) : null
+      if (currentSelected && handle === 'rotate') {
+        canvas.setPointerCapture(event.pointerId)
+        const { cx, cy } = getElementCenter(currentSelected)
+        setHoverCursor('grabbing')
+        interactionRef.current = {
+          mode: 'rotate',
+          elementId: currentSelected.id,
+          cx,
+          cy,
+          startPointerAngle: Math.atan2(wy - cy, wx - cx),
+          initialAngle: currentSelected.angle || 0,
+          moved: false,
+        }
+        return
+      }
+
       if (currentSelected && handle) {
         canvas.setPointerCapture(event.pointerId)
-        setHoverCursor(HANDLE_CURSORS[handle])
+        setHoverCursor(getHandleCursor(handle, currentSelected.angle))
         interactionRef.current = {
           mode: 'resize',
           handle,
@@ -181,7 +209,7 @@ export function useCanvasInteractions({
           ? hitTestResizeHandle(currentSelected, wx, wy)
           : null
         const nextCursor = handle
-          ? HANDLE_CURSORS[handle]
+          ? getHandleCursor(handle, currentSelected.angle)
           : elements.some((el) => hitTestElement(el, wx, wy))
             ? 'move'
             : null
@@ -227,6 +255,17 @@ export function useCanvasInteractions({
       return
     }
 
+    if (interaction.mode === 'rotate') {
+      interaction.moved = true
+      const nextAngle = rotateElementTo(interaction, wx, wy, event.shiftKey)
+      onChangeElements((prev) =>
+        prev.map((el) =>
+          el.id === interaction.elementId ? { ...el, angle: nextAngle } : el,
+        ),
+      )
+      return
+    }
+
     if (interaction.mode === 'resize') {
       interaction.moved = true
       onChangeElements((prev) =>
@@ -266,7 +305,12 @@ export function useCanvasInteractions({
       if (interaction.erased) onCommitElements(interaction.working)
       return
     }
-    if (interaction.mode === 'move' || interaction.mode === 'resize') {
+    if (
+      interaction.mode === 'move' ||
+      interaction.mode === 'resize' ||
+      interaction.mode === 'rotate'
+    ) {
+      if (interaction.mode === 'rotate') setHoverCursor('grab')
       if (interaction.moved) onCommitElements(elements)
       return
     }

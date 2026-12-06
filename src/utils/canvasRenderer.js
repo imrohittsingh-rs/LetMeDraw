@@ -1,4 +1,4 @@
-import { getElementBounds } from './geometry'
+import { getElementBounds, ROTATE_HANDLE_OFFSET } from './geometry'
 import { buildCanvasFont } from './textUtils'
 import {
   createRng,
@@ -20,6 +20,13 @@ export function renderElement(ctx, el, imageCache, editingId = null) {
   const isRound = el.edges !== 'sharp'
 
   ctx.save()
+  if (el.angle) {
+    const cx = x + width / 2
+    const cy = y + height / 2
+    ctx.translate(cx, cy)
+    ctx.rotate(el.angle)
+    ctx.translate(-cx, -cy)
+  }
   ctx.globalAlpha = Math.max(0, Math.min(1, (el.opacity ?? 100) / 100))
   ctx.strokeStyle = el.strokeColor || '#1e1e1e'
   ctx.fillStyle = el.strokeColor || '#1e1e1e'
@@ -311,12 +318,35 @@ export function renderSelectionBox(ctx, el) {
   const sy = bounds.y - pad
   const sw = bounds.width + pad * 2
   const sh = bounds.height + pad * 2
+  const cx = bounds.x + bounds.width / 2
+  const cy = bounds.y + bounds.height / 2
 
   ctx.save()
+  if (el.angle) {
+    ctx.translate(cx, cy)
+    ctx.rotate(el.angle)
+    ctx.translate(-cx, -cy)
+  }
   ctx.strokeStyle = '#5b57d1'
   ctx.lineWidth = 1.25
   ctx.setLineDash([])
   ctx.strokeRect(sx, sy, sw, sh)
+
+  // Rotation handle above top center
+  const rotX = sx + sw / 2
+  const rotY = sy - ROTATE_HANDLE_OFFSET
+  ctx.fillStyle = '#ffffff'
+  ctx.strokeStyle = '#5b57d1'
+  ctx.lineWidth = 1.5
+  ctx.beginPath()
+  ctx.arc(rotX, rotY, 4.5, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.stroke()
+
+  if (el.type === 'pen') {
+    ctx.restore()
+    return
+  }
 
   const handleSize = 8
   const handles = [

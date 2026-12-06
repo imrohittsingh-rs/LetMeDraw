@@ -61,6 +61,7 @@ export function useInlineDrafts({
         y: textDraft.wy,
         width,
         height,
+        angle: 0,
         text: textDraft.value,
         seed: Math.floor(Math.random() * 100000),
         ...styleProps,
