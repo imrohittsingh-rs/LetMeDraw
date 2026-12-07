@@ -21,7 +21,7 @@ export function PropertiesPanel({
   return (
     <aside
       aria-label="Shape properties"
-      className="hidden sm:block fixed top-[74px] left-4 z-20 w-[206px] max-h-[calc(100dvh-132px)] overflow-y-auto min-[720px]:overflow-visible bg-white rounded-xl border border-black/6 shadow-[0_2px_10px_rgba(0,0,0,0.07),0_0_1px_rgba(0,0,0,0.06)] p-3.5 space-y-3"
+      className="hidden sm:block fixed top-[74px] left-4 z-20 w-[212px] max-h-[calc(100dvh-140px)] overflow-y-auto overflow-x-hidden panel-scroll [@media(min-height:860px)]:overflow-visible bg-white rounded-xl border border-black/6 shadow-[0_2px_10px_rgba(0,0,0,0.07),0_0_1px_rgba(0,0,0,0.06)] p-3.5 space-y-3"
     >
       <ColorPickerRow
         label="Stroke"
