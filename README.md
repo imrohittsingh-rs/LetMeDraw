@@ -22,11 +22,11 @@
 
 ## Features
 
-- **Tools:** Pen, rectangle, diamond, triangle, ellipse, arrow (`Sharp`, `Curved`, `Elbow`), line, text, sticky note, image insert, searchable Iconify icon picker, laser pointer, eraser, selection, hand (pan), and tool lock
-- **Styling & icons:** Stroke and background colors (with custom color picker), fills (`Hachure`, `Cross-hatch`, `Solid`), stroke width/style, sloppiness, sharp/round edges, opacity, layer order, and icon stroke/background recoloring
-- **Text:** Double-click to create or edit, font family, size (`S`–`XL`), bold, italic, alignment, and text background color
-- **Transforms:** Move, resize from corners or edges (with proportional aspect-ratio locking on icons), drag curved/elbow arrow handles, and rotate elements
-- **Navigation & export:** Pan and zoom, optional dot grid, 50-step undo/redo, responsive mobile bottom toolbar, and PNG export
+- **Tools:** Draw (`Highlighter`, `Marker`, `Pen` with live nib weight bubble), shape catalog (rectangles, polygons, stars, block arrows, callouts & arches), arrow (`Sharp`, `Curved`, `Elbow`), line, text, sticky note, image insert, searchable Iconify icon picker, laser pointer, eraser, marquee & multi-selection, hand (pan), and tool lock
+- **Styling & icons:** Stroke and background colors (with custom color picker), fills (`Hachure`, `Cross-hatch`, `Solid`), weight & opacity sliders with live previews, stroke width/style, sloppiness, sharp/round edges, layer order, and icon stroke/background recoloring
+- **Text:** Double-click (on selection, shapes, or empty canvas) to create or edit, font family, size (`S`–`XL`), bold, italic, alignment, and text background color
+- **Transforms:** Single and multi-object marquee selection, move, resize from corners or edges (with proportional aspect-ratio locking on icons), drag curved/elbow arrow handles, and rigid group rotation
+- **Navigation & export:** Pan and zoom, optional dot grid, localStorage persistence, 50-step undo/redo, responsive mobile bottom toolbar, and PNG export
 
 ## Getting Started
 
@@ -53,13 +53,17 @@ npm run dev
 | `H` `V` `R` `D` `G` `O` `A` `L` `P` `T` `N` `E` `U` | Switch tools (Hand, Select, Rectangle, Diamond, Triangle, Ellipse, Arrow, Line, Pen, Text, Note, Eraser, Laser) |
 | `Q` | Toggle tool lock (keep active tool selected after drawing) |
 | `I` | Open Iconify icon picker |
+| `S` | Open all-shapes picker |
 | `Shift + I` | Insert image |
 | `Space` + Drag | Temporary pan |
 | `Shift` + Drag | Constrain aspect ratio, 45° line angle, or 15° rotation snap |
-| `Double-Click` | Create text at cursor or edit existing text / sticky note |
+| `Shift + Click` / Drag | Toggle elements in multi-selection or box-select |
+| `Double-Click` | Create text at cursor or edit existing text / sticky note (selection & shape modes) |
+| `Ctrl/Cmd + A` | Select all elements |
+| `Escape` | Clear current selection |
 | `Ctrl/Cmd + Z` / `Y` / `Shift + Z` | Undo / Redo |
-| `Ctrl/Cmd + D` | Duplicate selected element |
-| `Delete` / `Backspace` | Delete selected element |
+| `Ctrl/Cmd + D` | Duplicate selected element(s) |
+| `Delete` / `Backspace` | Delete selected element(s) |
 | `Ctrl/Cmd + +` / `-` / `0` | Zoom in / Zoom out / Reset view |
 
 ## Project Structure
@@ -73,26 +77,25 @@ letmedraw/
 ├── public/
 │   ├── banner.svg                    # README header banner
 │   ├── favicon.svg                   # App icon
-│   ├── preview.png                   # README preview screenshot
-│   └── cursors/
-│       ├── laser.svg                 # Custom laser pointer cursor icon
-│       └── pen.svg                   # Custom pen cursor icon
+│   └── preview.png                   # README preview screenshot
 └── src/
     ├── main.jsx                      # React root mount + global CSS import
-    ├── global.css                    # Tailwind import, viewport lock, slider, cursor, laser & grid styles
-    ├── App.jsx                       # Top-level state, history, style updates, tool lock, image/icon insert, layout
+    ├── global.css                    # Tailwind import, viewport lock, range slider & laser styles
+    ├── App.jsx                       # Top-level state, multi-selection, history, style updates & layout
     ├── constants/
-    │   └── canvasDefaults.js         # Tool definitions, swatches, font/style defaults, limits
+    │   ├── canvasDefaults.js         # Tool/draw variants, swatches, font/style defaults, limits
+    │   └── shapesCatalog.js          # Shape definitions, polygon vertices & catalog lookup helpers
     ├── hooks/
-    │   ├── useCanvasInteractions.js  # Pointer orchestration, laser trail, hover resize cursors
+    │   ├── useCanvasInteractions.js  # Pointer orchestration, marquee/group transforms, laser & cursor tips
     │   ├── useInlineDrafts.js        # Floating text & sticky-note draft state and commit logic
-    │   ├── useKeyboardShortcuts.js   # Global keyboard, tool, tool-lock, image/icon & zoom shortcuts
+    │   ├── useKeyboardShortcuts.js   # Global keyboard, tool, selection, image/icon & zoom shortcuts
     │   ├── useOutsideClick.js        # Shared pointerdown outside-click hook for menus/popovers
     │   └── useViewportNavigation.js  # Spacebar pan, wheel zoom/pan & screen-to-world coordinates
     ├── utils/
-    │   ├── canvasRenderer.js         # Renders shapes, text, images, icon backgrounds, notes & selection box
-    │   ├── elementTransforms.js      # Pure create, move, resize (proportional icons/text), arrow & rotate transforms
-    │   ├── geometry.js               # Bounding boxes, rotation math & hit-testing (elements/handles)
+    │   ├── canvasRenderer.js         # Renders elements, marquee box, single & group selection boxes
+    │   ├── canvasStorage.js          # localStorage persistence for canvas elements, pan, zoom & grid
+    │   ├── elementTransforms.js      # Pure create, move, single/group resize & rotate, arrow & draw transforms
+    │   ├── geometry.js               # Bounding boxes, marquee intersection, rotation math & hit-testing
     │   ├── iconSvg.js                # Builds recolorable Iconify SVG data URLs for canvas rendering
     │   ├── sketchPrimitives.js       # Seeded RNG, fill patterns, sketchy lines, polygons & text wrap
     │   └── textUtils.js              # Font CSS/canvas builders and measured text box sizing
@@ -102,11 +105,13 @@ letmedraw/
         ├── ColorPickerRow.jsx        # Reusable color swatch + custom color picker row
         ├── IconPicker.jsx            # Searchable Iconify icon picker popover
         ├── InlineEditors.jsx         # Floating text and sticky-note textarea overlays
-        ├── MobileControls.jsx        # Mobile bottom dock, shape sub-bar & anchored style popovers
-        ├── PropertiesPanel.jsx       # Desktop left inspector for shape, text, note & icon properties
-        ├── StyleOptions.jsx          # Shared shape, text & icon style controls, opacity & layers
+        ├── MobileControls.jsx        # Mobile bottom dock, sub-toolbars & anchored style popovers
+        ├── PropertiesPanel.jsx       # Desktop left inspector for shape, draw, text, note & icon properties
+        ├── ShapeActionsOverlay.jsx   # Floating duplicate/delete toolbar anchored to selection bounds
+        ├── ShapePicker.jsx           # Extended shape catalog popover and SVG glyphs
+        ├── StyleOptions.jsx          # Shared style controls, weight/opacity sliders with previews & layers
         ├── ToolTip.jsx               # Hover tooltip badge (desktop)
         ├── TopMenu.jsx               # Top-left hamburger menu (Export, Grid, Reset, Clear)
-        ├── TopToolbar.jsx            # Desktop top-center tool dock, tool lock & More options menu
-        └── WhiteboardCanvas.jsx      # Canvas lifecycle, DPR render loop, laser SVG overlay & PNG export
+        ├── TopToolbar.jsx            # Desktop top-center tool dock, draw menu, tool lock & More options
+        └── WhiteboardCanvas.jsx      # Canvas lifecycle, DPR render loop, React icon cursors & PNG export
 ```
