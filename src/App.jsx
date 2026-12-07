@@ -424,8 +424,6 @@ export function App() {
           isIconMode={isIconMode}
           onUpdateStyle={handleUpdateStyle}
           onLayerAction={handleLayerAction}
-          onDuplicateSelected={handleDuplicateSelected}
-          onDeleteSelected={handleDeleteSelected}
         />
       )}
 
@@ -443,6 +441,8 @@ export function App() {
         onCommitElements={commitElements}
         onPanChange={setPan}
         onZoomChange={setZoom}
+        onDuplicateSelected={handleDuplicateSelected}
+        onDeleteSelected={handleDeleteSelected}
         onAutoSwitchToSelect={(newId) => {
           if (toolLocked) return
           setActiveTool('select')

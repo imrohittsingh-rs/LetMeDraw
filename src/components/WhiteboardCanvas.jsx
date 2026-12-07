@@ -1,7 +1,8 @@
-import { useEffect, useImperativeHandle, useRef } from 'react'
+import { useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { useCanvasInteractions } from '../hooks/useCanvasInteractions'
 import { renderElement, renderSelectionBox } from '../utils/canvasRenderer'
 import { InlineEditors } from './InlineEditors'
+import { ShapeActionsOverlay } from './ShapeActionsOverlay'
 
 export function WhiteboardCanvas({
   ref,
@@ -17,11 +18,14 @@ export function WhiteboardCanvas({
   onCommitElements,
   onPanChange,
   onZoomChange,
+  onDuplicateSelected,
+  onDeleteSelected,
   onAutoSwitchToSelect,
 }) {
   const containerRef = useRef(null)
   const canvasRef = useRef(null)
   const imageCacheRef = useRef(new Map())
+  const [viewport, setViewport] = useState({ width: 0, height: 0 })
 
   const {
     textInputRef,
@@ -121,7 +125,11 @@ export function WhiteboardCanvas({
   useEffect(() => {
     const container = containerRef.current
     if (!container) return
-    const observer = new ResizeObserver(() => {
+    const observer = new ResizeObserver((entries) => {
+      const rect = entries[0]?.contentRect
+      if (rect) {
+        setViewport({ width: rect.width, height: rect.height })
+      }
       onPanChange((prev) => ({ ...prev }))
     })
     observer.observe(container)
@@ -176,6 +184,10 @@ export function WhiteboardCanvas({
   const editingText = textDraft?.id
     ? elements.find((el) => el.id === textDraft.id)
     : null
+  const selectedElement =
+    selectedId && !draftElement && !textDraft && !noteDraft
+      ? elements.find((el) => el.id === selectedId)
+      : null
 
   return (
     <div
@@ -222,6 +234,15 @@ export function WhiteboardCanvas({
           )}
         </svg>
       )}
+
+      <ShapeActionsOverlay
+        element={selectedElement}
+        pan={pan}
+        zoom={zoom}
+        viewport={viewport}
+        onDuplicateSelected={onDuplicateSelected}
+        onDeleteSelected={onDeleteSelected}
+      />
 
       <InlineEditors
         textDraft={textDraft}
