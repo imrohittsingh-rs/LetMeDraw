@@ -2,6 +2,7 @@ import { MIN_NOTE_HEIGHT, MIN_NOTE_WIDTH } from '../constants/canvasDefaults'
 import { isShapeType } from '../constants/shapesCatalog'
 import {
   getElementBounds,
+  getElementCenter,
   isElbowHorizontal,
   normalizeRect,
   rotatePoint,
@@ -393,6 +394,187 @@ export function resizeElementTo({ initialBounds, handle, initialEl }, wx, wy) {
   }
 
   return { ...initialEl, x: pos.x, y: pos.y, width, height }
+}
+
+export function rotateGroupElements(initialElements, groupCenter, deltaAngle) {
+  return initialElements.map((el) => {
+    const { cx, cy } = getElementCenter(el)
+    const nextCenter = rotatePoint(cx, cy, groupCenter.x, groupCenter.y, deltaAngle)
+    const moved = moveElementBy(el, nextCenter.x - cx, nextCenter.y - cy)
+    return { ...moved, angle: (el.angle || 0) + deltaAngle }
+  })
+}
+
+export function resizeGroupElements(
+  initialBounds,
+  handle,
+  initialElements,
+  wx,
+  wy,
+  shiftKey = false,
+  groupAngle = 0,
+) {
+  const initW = Math.max(1, initialBounds.width)
+  const initH = Math.max(1, initialBounds.height)
+  const initCx = initialBounds.x + initW / 2
+  const initCy = initialBounds.y + initH / 2
+  const local = groupAngle
+    ? rotatePoint(wx, wy, initCx, initCy, -groupAngle)
+    : { x: wx, y: wy }
+
+  const hasX = handle.includes('e') || handle.includes('w')
+  const hasY = handle.includes('n') || handle.includes('s')
+
+  let { x, y, width, height } = initialBounds
+  if (shiftKey && hasX && hasY) {
+    const box = resizeProportionalBox(initialBounds, handle, 0, local)
+    x = box.x
+    y = box.y
+    width = box.width
+    height = box.height
+  } else {
+    const minSize = 12
+    if (handle.includes('e')) width = Math.max(minSize, local.x - x)
+    if (handle.includes('s')) height = Math.max(minSize, local.y - y)
+    if (handle.includes('w')) {
+      const right = x + width
+      x = Math.min(local.x, right - minSize)
+      width = right - x
+    }
+    if (handle.includes('n')) {
+      const bottom = y + height
+      y = Math.min(local.y, bottom - minSize)
+      height = bottom - y
+    }
+  }
+
+  const pos = repositionForRotation(initialBounds, x, y, width, height, groupAngle)
+  const nextBounds = { x: pos.x, y: pos.y, width, height }
+
+  const sx = width / initW
+  const sy = height / initH
+  const uniform = hasX && hasY ? Math.max(sx, sy) : hasX ? sx : sy
+
+  const elements = initialElements.map((el) => {
+    const elBounds = getElementBounds(el)
+    const elCx = elBounds.x + elBounds.width / 2
+    const elCy = elBounds.y + elBounds.height / 2
+
+    let newCx
+    let newCy
+    if (groupAngle) {
+      const localElC = rotatePoint(elCx, elCy, initCx, initCy, -groupAngle)
+      const scaledLocalCx = x + ((localElC.x - initialBounds.x) / initW) * width
+      const scaledLocalCy = y + ((localElC.y - initialBounds.y) / initH) * height
+      const worldElC = rotatePoint(scaledLocalCx, scaledLocalCy, initCx, initCy, groupAngle)
+      newCx = worldElC.x
+      newCy = worldElC.y
+    } else {
+      newCx = x + ((elCx - initialBounds.x) / initW) * width
+      newCy = y + ((elCy - initialBounds.y) / initH) * height
+    }
+
+    const forceUniform = Boolean(groupAngle || el.angle)
+
+    if (el.type === 'pen' && el.points?.length) {
+      return {
+        ...el,
+        points: el.points.map((pt) =>
+          forceUniform
+            ? {
+                x: newCx + (pt.x - elCx) * uniform,
+                y: newCy + (pt.y - elCy) * uniform,
+              }
+            : {
+                x: x + ((pt.x - initialBounds.x) / initW) * width,
+                y: y + ((pt.y - initialBounds.y) / initH) * height,
+              },
+        ),
+      }
+    }
+
+    if (el.type === 'text') {
+      const nextFontSize = Math.max(
+        8,
+        Math.min(240, Math.round((el.fontSize || 20) * uniform)),
+      )
+      const measured = measureTextBox(el.text || '', {
+        ...el,
+        fontSize: nextFontSize,
+      })
+      return {
+        ...el,
+        x: newCx - measured.width / 2,
+        y: newCy - measured.height / 2,
+        width: measured.width,
+        height: measured.height,
+        fontSize: nextFontSize,
+      }
+    }
+
+    if (el.isIcon) {
+      const nextW = Math.max(12, el.width * uniform)
+      const nextH = Math.max(12, el.height * uniform)
+      return {
+        ...el,
+        x: newCx - nextW / 2,
+        y: newCy - nextH / 2,
+        width: nextW,
+        height: nextH,
+      }
+    }
+
+    if (el.type === 'line' || el.type === 'arrow') {
+      const esx = forceUniform ? uniform : sx
+      const esy = forceUniform ? uniform : sy
+      const x1 = forceUniform
+        ? newCx + (el.x - elCx) * uniform
+        : x + ((el.x - initialBounds.x) / initW) * width
+      const y1 = forceUniform
+        ? newCy + (el.y - elCy) * uniform
+        : y + ((el.y - initialBounds.y) / initH) * height
+      const x2 = forceUniform
+        ? newCx + (el.x + el.width - elCx) * uniform
+        : x + ((el.x + el.width - initialBounds.x) / initW) * width
+      const y2 = forceUniform
+        ? newCy + (el.y + el.height - elCy) * uniform
+        : y + ((el.y + el.height - initialBounds.y) / initH) * height
+
+      return {
+        ...el,
+        x: x1,
+        y: y1,
+        width: x2 - x1,
+        height: y2 - y1,
+        bendOffset:
+          el.type === 'arrow' ? scaleOffset(el.bendOffset, esx, esy) : el.bendOffset,
+        curveOffset:
+          el.type === 'arrow' ? scaleOffset(el.curveOffset, esx, esy) : el.curveOffset,
+        elbowOffset:
+          el.type === 'arrow' && el.elbowOffset
+            ? isElbowHorizontal(el)
+              ? el.elbowOffset * esx
+              : el.elbowOffset * esy
+            : el.elbowOffset,
+      }
+    }
+
+    const minW = el.type === 'note' ? MIN_NOTE_WIDTH : 8
+    const minH = el.type === 'note' ? MIN_NOTE_HEIGHT : 8
+    const esx = forceUniform ? uniform : sx
+    const esy = forceUniform ? uniform : sy
+    const nextW = Math.max(minW, el.width * esx)
+    const nextH = Math.max(minH, el.height * esy)
+    return {
+      ...el,
+      x: newCx - nextW / 2,
+      y: newCy - nextH / 2,
+      width: nextW,
+      height: nextH,
+    }
+  })
+
+  return { elements, nextBounds }
 }
 
 export function updateDrawDraft(draft, startX, startY, wx, wy, shiftKey) {

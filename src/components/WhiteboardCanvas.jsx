@@ -1,6 +1,12 @@
 import { useEffect, useId, useImperativeHandle, useRef, useState } from 'react'
 import { useCanvasInteractions } from '../hooks/useCanvasInteractions'
-import { renderElement, renderSelectionBox } from '../utils/canvasRenderer'
+import {
+  renderElement,
+  renderGroupSelectionBox,
+  renderMarqueeBox,
+  renderMultiSelectionHighlight,
+  renderSelectionBox,
+} from '../utils/canvasRenderer'
 import {
   getElementBounds,
   ROTATE_HANDLE_OFFSET,
@@ -13,13 +19,13 @@ import { ShapeActionsOverlay } from './ShapeActionsOverlay'
 export function WhiteboardCanvas({
   ref,
   elements,
-  selectedId,
+  selectedIds,
   activeTool,
   styleProps,
   showGrid,
   pan,
   zoom,
-  onSelectElement,
+  onSelectElements,
   onChangeElements,
   onCommitElements,
   onPanChange,
@@ -38,6 +44,8 @@ export function WhiteboardCanvas({
     textInputRef,
     noteInputRef,
     draftElement,
+    marqueeBox,
+    groupBox,
     textDraft,
     noteDraft,
     spacePressed,
@@ -58,12 +66,12 @@ export function WhiteboardCanvas({
   } = useCanvasInteractions({
     canvasRef,
     elements,
-    selectedId,
+    selectedIds,
     activeTool,
     styleProps,
     pan,
     zoom,
-    onSelectElement,
+    onSelectElements,
     onChangeElements,
     onCommitElements,
     onPanChange,
@@ -119,15 +127,25 @@ export function WhiteboardCanvas({
       renderElement(ctx, draftElement, imageCacheRef.current, editingId)
     }
 
-    if (selectedId && !draftElement) {
-      const selectedEl = elements.find((el) => el.id === selectedId)
-      if (selectedEl) {
-        renderSelectionBox(ctx, selectedEl, zoom)
+    if (!draftElement && selectedIds.length > 0) {
+      const selectedSet = new Set(selectedIds)
+      const selectedEls = elements.filter((el) => selectedSet.has(el.id))
+      if (selectedEls.length === 1) {
+        renderSelectionBox(ctx, selectedEls[0], zoom)
+      } else if (selectedEls.length > 1 && groupBox) {
+        for (const el of selectedEls) {
+          renderMultiSelectionHighlight(ctx, el, zoom)
+        }
+        renderGroupSelectionBox(ctx, groupBox.bounds, zoom, groupBox.angle)
       }
     }
 
+    if (marqueeBox) {
+      renderMarqueeBox(ctx, marqueeBox, zoom)
+    }
+
     ctx.restore()
-  }, [draftElement, elements, noteDraft, pan, selectedId, textDraft, zoom])
+  }, [draftElement, elements, groupBox, marqueeBox, noteDraft, pan, selectedIds, textDraft, zoom])
 
   // Keep canvas crisp on container resize
   useEffect(() => {
@@ -192,23 +210,31 @@ export function WhiteboardCanvas({
   const editingText = textDraft?.id
     ? elements.find((el) => el.id === textDraft.id)
     : null
-  const activeSelectedEl =
-    selectedId && !draftElement && !textDraft && !noteDraft
-      ? elements.find((el) => el.id === selectedId)
-      : null
-  const selectedElement = rotationFeedback ? null : activeSelectedEl
+  const activeSelectedEls =
+    selectedIds.length > 0 && !draftElement && !textDraft && !noteDraft
+      ? elements.filter((el) => selectedIds.includes(el.id))
+      : []
+  const activeSingleEl =
+    activeSelectedEls.length === 1 ? activeSelectedEls[0] : null
+  const activeGroupBox =
+    activeSelectedEls.length > 1 && !marqueeBox ? groupBox : null
+  const activeSelectionBounds = activeSingleEl
+    ? getElementBounds(activeSingleEl)
+    : activeGroupBox?.bounds ?? null
+  const activeSelectionAngle = activeSingleEl
+    ? activeSingleEl.angle || 0
+    : activeGroupBox?.angle || 0
 
   let rotateHandlePos = null
-  if (
-    activeSelectedEl &&
-    !(activeSelectedEl.type === 'arrow' && activeSelectedEl.arrowType === 'elbow')
-  ) {
+  const showSingleRotate =
+    activeSingleEl &&
+    !(activeSingleEl.type === 'arrow' && activeSingleEl.arrowType === 'elbow')
+  if ((showSingleRotate || activeGroupBox) && activeSelectionBounds) {
     const invZoom = 1 / Math.max(0.25, zoom)
-    const bounds = getElementBounds(activeSelectedEl)
-    const cx = bounds.x + bounds.width / 2
-    const cy = bounds.y + bounds.height / 2
-    const localRotY = bounds.y - (6 + ROTATE_HANDLE_OFFSET) * invZoom
-    const worldRot = rotatePoint(cx, localRotY, cx, cy, activeSelectedEl.angle || 0)
+    const cx = activeSelectionBounds.x + activeSelectionBounds.width / 2
+    const cy = activeSelectionBounds.y + activeSelectionBounds.height / 2
+    const localRotY = activeSelectionBounds.y - (6 + ROTATE_HANDLE_OFFSET) * invZoom
+    const worldRot = rotatePoint(cx, localRotY, cx, cy, activeSelectionAngle)
     rotateHandlePos = {
       x: worldRot.x * zoom + pan.x,
       y: worldRot.y * zoom + pan.y,
@@ -296,7 +322,7 @@ export function WhiteboardCanvas({
           style={{
             left: `${rotateHandlePos.x}px`,
             top: `${rotateHandlePos.y}px`,
-            transform: `translate(-50%, -50%) rotate(${activeSelectedEl.angle || 0}rad)`,
+            transform: `translate(-50%, -50%) rotate(${activeSelectionAngle}rad)`,
           }}
           className="pointer-events-none absolute z-10 w-6 h-6 rounded-full bg-white border border-[#5b57d1] text-[#5b57d1] shadow-[0_1px_4px_rgba(0,0,0,0.12)] flex items-center justify-center"
         >
@@ -305,7 +331,8 @@ export function WhiteboardCanvas({
       )}
 
       <ShapeActionsOverlay
-        element={selectedElement}
+        selectionBounds={rotationFeedback || marqueeBox ? null : activeSelectionBounds}
+        selectionAngle={activeSelectionAngle}
         pan={pan}
         zoom={zoom}
         viewport={viewport}

@@ -4,7 +4,7 @@ import { measureTextBox } from '../utils/textUtils'
 export function useInlineDrafts({
   elements,
   styleProps,
-  onSelectElement,
+  onSelectElements,
   onCommitElements,
   onAutoSwitchToSelect,
 }) {
@@ -38,7 +38,7 @@ export function useInlineDrafts({
     if (textDraft.id) {
       if (!trimmed) {
         onCommitElements(elements.filter((el) => el.id !== textDraft.id))
-        onSelectElement(null)
+        onSelectElements([])
       } else {
         onCommitElements(
           elements.map((el) => {

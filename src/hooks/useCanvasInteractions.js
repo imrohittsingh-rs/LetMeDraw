@@ -6,15 +6,22 @@ import {
   formatSignedDegrees,
   moveElementBy,
   resizeElementTo,
+  resizeGroupElements,
   rotateElementTo,
+  rotateGroupElements,
   updateDrawDraft,
 } from '../utils/elementTransforms'
 import {
+  elementIntersectsRect,
   getElementBounds,
   getElementCenter,
+  getSelectionBounds,
   hitTestElement,
+  hitTestGroupResizeHandle,
   hitTestResizeHandle,
   isElbowHorizontal,
+  isPointInSelectionBounds,
+  normalizeRect,
 } from '../utils/geometry'
 import { useInlineDrafts } from './useInlineDrafts'
 import { useViewportNavigation } from './useViewportNavigation'
@@ -62,12 +69,12 @@ function eraseElementAt(list, wx, wy) {
 export function useCanvasInteractions({
   canvasRef,
   elements,
-  selectedId,
+  selectedIds,
   activeTool,
   styleProps,
   pan,
   zoom,
-  onSelectElement,
+  onSelectElements,
   onChangeElements,
   onCommitElements,
   onPanChange,
@@ -76,11 +83,23 @@ export function useCanvasInteractions({
 }) {
   const interactionRef = useRef(null)
   const [draftElement, setDraftElement] = useState(null)
+  const [marqueeBox, setMarqueeBox] = useState(null)
+  const [groupBoxState, setGroupBoxState] = useState(null)
   const [isPanning, setIsPanning] = useState(false)
   const [hoverCursor, setHoverCursor] = useState(null)
   const [laserSegments, setLaserSegments] = useState([])
   const [laserTip, setLaserTip] = useState(null)
   const [rotationFeedback, setRotationFeedback] = useState(null)
+
+  const selectedSet = new Set(selectedIds)
+  const selectedElements = elements.filter((el) => selectedSet.has(el.id))
+  const selectionKey = selectedIds.join('|')
+  const activeGroupBox =
+    selectedElements.length > 1
+      ? groupBoxState?.selectionKey === selectionKey
+        ? { bounds: groupBoxState.bounds, angle: groupBoxState.angle }
+        : { bounds: getSelectionBounds(selectedElements), angle: 0 }
+      : null
 
   useEffect(() => {
     if (laserSegments.length === 0) return
@@ -104,7 +123,7 @@ export function useCanvasInteractions({
   } = useInlineDrafts({
     elements,
     styleProps,
-    onSelectElement,
+    onSelectElements,
     onCommitElements,
     onAutoSwitchToSelect,
   })
@@ -161,10 +180,10 @@ export function useCanvasInteractions({
         .reverse()
         .find((el) => el.type === 'text' && hitTestElement(el, wx, wy))
       if (existing) {
-        onSelectElement(existing.id)
+        onSelectElements([existing.id])
         setTextDraft({ id: existing.id, wx: existing.x, wy: existing.y, value: existing.text || '' })
       } else {
-        onSelectElement(null)
+        onSelectElements([])
         setTextDraft({ wx, wy, value: '' })
       }
       return
@@ -179,94 +198,204 @@ export function useCanvasInteractions({
         working: next ?? elements,
         erased: Boolean(next),
       }
-      onSelectElement(null)
+      onSelectElements([])
       return
     }
 
     if (activeTool === 'select') {
-      const currentSelected = elements.find((el) => el.id === selectedId)
-      const handle = currentSelected ? hitTestResizeHandle(currentSelected, wx, wy, zoom) : null
-      if (currentSelected && handle === 'rotate') {
+      if (selectedElements.length === 1) {
+        const currentSelected = selectedElements[0]
+        const handle = hitTestResizeHandle(currentSelected, wx, wy, zoom)
+        if (handle === 'rotate') {
+          canvas.setPointerCapture(event.pointerId)
+          const { cx, cy } = getElementCenter(currentSelected)
+          const initialAngle = currentSelected.angle || 0
+          setHoverCursor('grabbing')
+          setRotationFeedback({
+            x: sx,
+            y: sy,
+            label: formatSignedDegrees(initialAngle),
+          })
+          interactionRef.current = {
+            mode: 'rotate',
+            elementId: currentSelected.id,
+            cx,
+            cy,
+            prevPointerAngle: Math.atan2(wy - cy, wx - cx),
+            rawAngle: initialAngle,
+            moved: false,
+          }
+          return
+        }
+
+        if (
+          handle === 'arrow-start' ||
+          handle === 'arrow-end' ||
+          handle === 'curve' ||
+          handle === 'elbow-start' ||
+          handle === 'elbow-end'
+        ) {
+          canvas.setPointerCapture(event.pointerId)
+          setHoverCursor(
+            currentSelected.arrowType === 'elbow' &&
+              (handle === 'curve' || handle === 'elbow-start' || handle === 'elbow-end')
+              ? getHandleCursor(handle, currentSelected.angle, currentSelected)
+              : 'grabbing',
+          )
+          interactionRef.current = {
+            mode: 'curve',
+            handle,
+            elementId: currentSelected.id,
+            initialEl: currentSelected,
+            moved: false,
+          }
+          return
+        }
+
+        if (handle) {
+          canvas.setPointerCapture(event.pointerId)
+          setHoverCursor(getHandleCursor(handle, currentSelected.angle))
+          interactionRef.current = {
+            mode: 'resize',
+            handle,
+            elementId: currentSelected.id,
+            initialBounds: getElementBounds(currentSelected),
+            initialEl: currentSelected,
+            moved: false,
+          }
+          return
+        }
+      } else if (selectedElements.length > 1 && activeGroupBox) {
+        const { bounds: groupBounds, angle: groupAngle } = activeGroupBox
+        const handle = hitTestGroupResizeHandle(groupBounds, wx, wy, zoom, groupAngle)
+        if (handle === 'rotate') {
+          canvas.setPointerCapture(event.pointerId)
+          const cx = groupBounds.x + groupBounds.width / 2
+          const cy = groupBounds.y + groupBounds.height / 2
+          setHoverCursor('grabbing')
+          setRotationFeedback({
+            x: sx,
+            y: sy,
+            label: formatSignedDegrees(groupAngle),
+          })
+          interactionRef.current = {
+            mode: 'rotate-group',
+            selectionKey,
+            initialBounds: groupBounds,
+            initialAngle: groupAngle,
+            initialElements: selectedElements,
+            cx,
+            cy,
+            prevPointerAngle: Math.atan2(wy - cy, wx - cx),
+            rawAngle: groupAngle,
+            moved: false,
+          }
+          return
+        }
+
+        if (handle) {
+          canvas.setPointerCapture(event.pointerId)
+          setHoverCursor(getHandleCursor(handle, groupAngle))
+          interactionRef.current = {
+            mode: 'resize-group',
+            handle,
+            selectionKey,
+            initialBounds: groupBounds,
+            groupAngle,
+            initialElements: selectedElements,
+            moved: false,
+          }
+          return
+        }
+      }
+
+      const hit = [...elements].reverse().find((el) => hitTestElement(el, wx, wy))
+      if (hit) {
+        if (event.shiftKey) {
+          if (selectedSet.has(hit.id)) {
+            onSelectElements(selectedIds.filter((id) => id !== hit.id))
+            return
+          }
+          const nextIds = [...selectedIds, hit.id]
+          const nextSet = new Set(nextIds)
+          const nextSelected = elements.filter((el) => nextSet.has(el.id))
+          onSelectElements(nextIds)
+          canvas.setPointerCapture(event.pointerId)
+          interactionRef.current = {
+            mode: 'move',
+            startX: wx,
+            startY: wy,
+            initialElements: nextSelected,
+            moved: false,
+          }
+          return
+        }
+
+        if (selectedSet.has(hit.id) && selectedElements.length > 1) {
+          canvas.setPointerCapture(event.pointerId)
+          interactionRef.current = {
+            mode: 'move',
+            selectionKey,
+            startX: wx,
+            startY: wy,
+            initialElements: selectedElements,
+            initialGroupBox: activeGroupBox,
+            clickedElementId: hit.id,
+            moved: false,
+          }
+          return
+        }
+
+        onSelectElements([hit.id])
         canvas.setPointerCapture(event.pointerId)
-        const { cx, cy } = getElementCenter(currentSelected)
-        const initialAngle = currentSelected.angle || 0
-        setHoverCursor('grabbing')
-        setRotationFeedback({
-          x: sx,
-          y: sy,
-          label: formatSignedDegrees(initialAngle),
-        })
         interactionRef.current = {
-          mode: 'rotate',
-          elementId: currentSelected.id,
-          cx,
-          cy,
-          prevPointerAngle: Math.atan2(wy - cy, wx - cx),
-          rawAngle: initialAngle,
+          mode: 'move',
+          startX: wx,
+          startY: wy,
+          initialElements: [hit],
           moved: false,
         }
         return
       }
 
       if (
-        currentSelected &&
-        (handle === 'arrow-start' ||
-          handle === 'arrow-end' ||
-          handle === 'curve' ||
-          handle === 'elbow-start' ||
-          handle === 'elbow-end')
+        selectedElements.length > 1 &&
+        activeGroupBox &&
+        !event.shiftKey &&
+        isPointInSelectionBounds(activeGroupBox.bounds, wx, wy, zoom, activeGroupBox.angle)
       ) {
-        canvas.setPointerCapture(event.pointerId)
-        setHoverCursor(
-          currentSelected.arrowType === 'elbow' &&
-            (handle === 'curve' || handle === 'elbow-start' || handle === 'elbow-end')
-            ? getHandleCursor(handle, currentSelected.angle, currentSelected)
-            : 'grabbing',
-        )
-        interactionRef.current = {
-          mode: 'curve',
-          handle,
-          elementId: currentSelected.id,
-          initialEl: currentSelected,
-          moved: false,
-        }
-        return
-      }
-
-      if (currentSelected && handle) {
-        canvas.setPointerCapture(event.pointerId)
-        setHoverCursor(getHandleCursor(handle, currentSelected.angle))
-        interactionRef.current = {
-          mode: 'resize',
-          handle,
-          elementId: currentSelected.id,
-          initialBounds: getElementBounds(currentSelected),
-          initialEl: currentSelected,
-          moved: false,
-        }
-        return
-      }
-
-      const hit = [...elements].reverse().find((el) => hitTestElement(el, wx, wy))
-      if (hit) {
-        onSelectElement(hit.id)
         canvas.setPointerCapture(event.pointerId)
         interactionRef.current = {
           mode: 'move',
-          elementId: hit.id,
+          selectionKey,
           startX: wx,
           startY: wy,
-          initialEl: hit,
+          initialElements: selectedElements,
+          initialGroupBox: activeGroupBox,
+          deselectOnClick: true,
           moved: false,
         }
-      } else {
-        onSelectElement(null)
+        return
+      }
+
+      canvas.setPointerCapture(event.pointerId)
+      const baseSelection = event.shiftKey ? selectedIds : []
+      if (!event.shiftKey && selectedIds.length > 0) {
+        onSelectElements([])
+      }
+      setMarqueeBox({ x: wx, y: wy, width: 0, height: 0 })
+      interactionRef.current = {
+        mode: 'marquee',
+        startX: wx,
+        startY: wy,
+        baseSelection,
+        additive: event.shiftKey,
       }
       return
     }
 
     canvas.setPointerCapture(event.pointerId)
-    onSelectElement(null)
+    onSelectElements([])
     const draft = createShapeDraft(activeTool, wx, wy, styleProps)
     setDraftElement(draft)
     interactionRef.current = { mode: 'draw', startX: wx, startY: wy, draft }
@@ -280,15 +409,27 @@ export function useCanvasInteractions({
         setLaserTip({ x: wx, y: wy })
       } else if (activeTool === 'select' && !spacePressed && canvasRef.current) {
         const { x: wx, y: wy } = screenToWorld(event.clientX, event.clientY)
-        const currentSelected = elements.find((el) => el.id === selectedId)
-        const handle = currentSelected
-          ? hitTestResizeHandle(currentSelected, wx, wy, zoom)
-          : null
-        const nextCursor = handle
-          ? getHandleCursor(handle, currentSelected.angle, currentSelected)
-          : elements.some((el) => hitTestElement(el, wx, wy))
-            ? 'move'
-            : null
+        let nextCursor = null
+        if (selectedElements.length === 1) {
+          const currentSelected = selectedElements[0]
+          const handle = hitTestResizeHandle(currentSelected, wx, wy, zoom)
+          nextCursor = handle
+            ? getHandleCursor(handle, currentSelected.angle, currentSelected)
+            : elements.some((el) => hitTestElement(el, wx, wy))
+              ? 'move'
+              : null
+        } else if (selectedElements.length > 1 && activeGroupBox) {
+          const { bounds: groupBounds, angle: groupAngle } = activeGroupBox
+          const handle = hitTestGroupResizeHandle(groupBounds, wx, wy, zoom, groupAngle)
+          nextCursor = handle
+            ? getHandleCursor(handle, groupAngle)
+            : elements.some((el) => hitTestElement(el, wx, wy)) ||
+                isPointInSelectionBounds(groupBounds, wx, wy, zoom, groupAngle)
+              ? 'move'
+              : null
+        } else if (elements.some((el) => hitTestElement(el, wx, wy))) {
+          nextCursor = 'move'
+        }
         setHoverCursor((prev) => (prev === nextCursor ? prev : nextCursor))
       } else if (hoverCursor !== null) {
         setHoverCursor(null)
@@ -348,15 +489,45 @@ export function useCanvasInteractions({
       return
     }
 
+    if (interaction.mode === 'marquee') {
+      const rect = normalizeRect(
+        interaction.startX,
+        interaction.startY,
+        wx - interaction.startX,
+        wy - interaction.startY,
+      )
+      setMarqueeBox(rect)
+      const hitIds = elements
+        .filter((el) => elementIntersectsRect(el, rect))
+        .map((el) => el.id)
+      if (interaction.additive) {
+        const nextSet = new Set([...interaction.baseSelection, ...hitIds])
+        onSelectElements(elements.filter((el) => nextSet.has(el.id)).map((el) => el.id))
+      } else {
+        onSelectElements(hitIds)
+      }
+      return
+    }
+
     if (interaction.mode === 'move') {
       const dx = wx - interaction.startX
       const dy = wy - interaction.startY
       if (Math.hypot(dx, dy) > 1) interaction.moved = true
-      onChangeElements((prev) =>
-        prev.map((el) =>
-          el.id === interaction.elementId ? moveElementBy(interaction.initialEl, dx, dy) : el,
-        ),
+      const movedById = new Map(
+        interaction.initialElements.map((el) => [el.id, moveElementBy(el, dx, dy)]),
       )
+      if (interaction.initialGroupBox?.angle) {
+        setGroupBoxState({
+          selectionKey: interaction.selectionKey,
+          bounds: {
+            ...interaction.initialGroupBox.bounds,
+            x: interaction.initialGroupBox.bounds.x + dx,
+            y: interaction.initialGroupBox.bounds.y + dy,
+          },
+          angle: interaction.initialGroupBox.angle,
+        })
+      }
+      onChangeElements((prev) => prev.map((el) => movedById.get(el.id) ?? el))
       return
     }
 
@@ -373,6 +544,31 @@ export function useCanvasInteractions({
           el.id === interaction.elementId ? { ...el, angle: nextAngle } : el,
         ),
       )
+      return
+    }
+
+    if (interaction.mode === 'rotate-group') {
+      interaction.moved = true
+      const nextAngle = rotateElementTo(interaction, wx, wy, event.shiftKey)
+      const deltaAngle = nextAngle - interaction.initialAngle
+      setRotationFeedback({
+        x: sx,
+        y: sy,
+        label: formatSignedDegrees(nextAngle),
+      })
+      setGroupBoxState({
+        selectionKey: interaction.selectionKey,
+        bounds: interaction.initialBounds,
+        angle: nextAngle,
+      })
+      const rotatedById = new Map(
+        rotateGroupElements(
+          interaction.initialElements,
+          { x: interaction.cx, y: interaction.cy },
+          deltaAngle,
+        ).map((el) => [el.id, el]),
+      )
+      onChangeElements((prev) => prev.map((el) => rotatedById.get(el.id) ?? el))
       return
     }
 
@@ -395,6 +591,29 @@ export function useCanvasInteractions({
           el.id === interaction.elementId ? resizeElementTo(interaction, wx, wy) : el,
         ),
       )
+      return
+    }
+
+    if (interaction.mode === 'resize-group') {
+      interaction.moved = true
+      const { elements: resizedEls, nextBounds } = resizeGroupElements(
+        interaction.initialBounds,
+        interaction.handle,
+        interaction.initialElements,
+        wx,
+        wy,
+        event.shiftKey,
+        interaction.groupAngle,
+      )
+      if (interaction.groupAngle) {
+        setGroupBoxState({
+          selectionKey: interaction.selectionKey,
+          bounds: nextBounds,
+          angle: interaction.groupAngle,
+        })
+      }
+      const resizedById = new Map(resizedEls.map((el) => [el.id, el]))
+      onChangeElements((prev) => prev.map((el) => resizedById.get(el.id) ?? el))
       return
     }
 
@@ -438,14 +657,21 @@ export function useCanvasInteractions({
       if (interaction.erased) onCommitElements(interaction.working)
       return
     }
+    if (interaction.mode === 'marquee') {
+      setMarqueeBox(null)
+      return
+    }
     if (
       interaction.mode === 'move' ||
       interaction.mode === 'resize' ||
+      interaction.mode === 'resize-group' ||
       interaction.mode === 'rotate' ||
+      interaction.mode === 'rotate-group' ||
       interaction.mode === 'curve'
     ) {
       if (
         interaction.mode === 'rotate' ||
+        interaction.mode === 'rotate-group' ||
         (interaction.mode === 'curve' &&
           (interaction.initialEl?.arrowType !== 'elbow' ||
             interaction.handle === 'arrow-start' ||
@@ -453,7 +679,16 @@ export function useCanvasInteractions({
       ) {
         setHoverCursor('grab')
       }
-      if (interaction.mode === 'rotate') setRotationFeedback(null)
+      if (interaction.mode === 'rotate' || interaction.mode === 'rotate-group') {
+        setRotationFeedback(null)
+      }
+      if (interaction.mode === 'move' && !interaction.moved) {
+        if (interaction.clickedElementId) {
+          onSelectElements([interaction.clickedElementId])
+        } else if (interaction.deselectOnClick) {
+          onSelectElements([])
+        }
+      }
       if (interaction.moved) onCommitElements(elements)
       return
     }
@@ -490,16 +725,16 @@ export function useCanvasInteractions({
       )
 
     if (hit?.type === 'note') {
-      onSelectElement(hit.id)
+      onSelectElements([hit.id])
       setNoteDraft({ id: hit.id, value: hit.text || '' })
       return
     }
     if (hit?.type === 'text') {
-      onSelectElement(hit.id)
+      onSelectElements([hit.id])
       setTextDraft({ id: hit.id, wx: hit.x, wy: hit.y, value: hit.text || '' })
       return
     }
-    onSelectElement(null)
+    onSelectElements([])
     setTextDraft({ wx, wy, value: '' })
   }
 
@@ -511,6 +746,8 @@ export function useCanvasInteractions({
     textInputRef,
     noteInputRef,
     draftElement,
+    marqueeBox,
+    groupBox: activeGroupBox,
     textDraft,
     noteDraft,
     spacePressed,

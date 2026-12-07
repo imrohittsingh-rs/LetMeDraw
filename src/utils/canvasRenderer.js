@@ -418,6 +418,29 @@ function drawCircleHandle(ctx, x, y, radius, fill, stroke, lineWidth = 1.5) {
   }
 }
 
+function drawCornerHandles(ctx, sx, sy, sw, sh, invZoom) {
+  const cornerRadius = 6 * invZoom
+  const cornerStrokeWidth = 1.5 * invZoom
+  const handles = [
+    { x: sx, y: sy },
+    { x: sx + sw, y: sy },
+    { x: sx + sw, y: sy + sh },
+    { x: sx, y: sy + sh },
+  ]
+
+  for (const h of handles) {
+    drawCircleHandle(
+      ctx,
+      h.x,
+      h.y,
+      cornerRadius,
+      '#ffffff',
+      '#5b57d1',
+      cornerStrokeWidth,
+    )
+  }
+}
+
 // purple selection box and circular corner resize handles
 export function renderSelectionBox(ctx, el, zoom = 1) {
   const invZoom = 1 / Math.max(0.25, zoom)
@@ -462,26 +485,68 @@ export function renderSelectionBox(ctx, el, zoom = 1) {
     return
   }
 
-  const cornerRadius = 6 * invZoom
-  const cornerStrokeWidth = 1.5 * invZoom
-  const handles = [
-    { x: sx, y: sy },
-    { x: sx + sw, y: sy },
-    { x: sx + sw, y: sy + sh },
-    { x: sx, y: sy + sh },
-  ]
+  drawCornerHandles(ctx, sx, sy, sw, sh, invZoom)
+  ctx.restore()
+}
 
-  for (const h of handles) {
-    drawCircleHandle(
-      ctx,
-      h.x,
-      h.y,
-      cornerRadius,
-      '#ffffff',
-      '#5b57d1',
-      cornerStrokeWidth,
-    )
+export function renderMultiSelectionHighlight(ctx, el, zoom = 1) {
+  const invZoom = 1 / Math.max(0.25, zoom)
+  const bounds = getElementBounds(el)
+  const pad = 4 * invZoom
+  const sx = bounds.x - pad
+  const sy = bounds.y - pad
+  const sw = bounds.width + pad * 2
+  const sh = bounds.height + pad * 2
+  const cx = bounds.x + bounds.width / 2
+  const cy = bounds.y + bounds.height / 2
+
+  ctx.save()
+  if (el.angle) {
+    ctx.translate(cx, cy)
+    ctx.rotate(el.angle)
+    ctx.translate(-cx, -cy)
   }
+  ctx.strokeStyle = 'rgba(91, 87, 209, 0.55)'
+  ctx.lineWidth = 1 * invZoom
+  ctx.setLineDash([4 * invZoom, 3 * invZoom])
+  ctx.strokeRect(sx, sy, sw, sh)
+  ctx.restore()
+}
 
+export function renderGroupSelectionBox(ctx, bounds, zoom = 1, angle = 0) {
+  if (!bounds) return
+  const invZoom = 1 / Math.max(0.25, zoom)
+  const pad = 6 * invZoom
+  const sx = bounds.x - pad
+  const sy = bounds.y - pad
+  const sw = bounds.width + pad * 2
+  const sh = bounds.height + pad * 2
+
+  ctx.save()
+  if (angle) {
+    const cx = bounds.x + bounds.width / 2
+    const cy = bounds.y + bounds.height / 2
+    ctx.translate(cx, cy)
+    ctx.rotate(angle)
+    ctx.translate(-cx, -cy)
+  }
+  ctx.strokeStyle = '#5b57d1'
+  ctx.lineWidth = 1.25 * invZoom
+  ctx.setLineDash([])
+  ctx.strokeRect(sx, sy, sw, sh)
+  drawCornerHandles(ctx, sx, sy, sw, sh, invZoom)
+  ctx.restore()
+}
+
+export function renderMarqueeBox(ctx, rect, zoom = 1) {
+  if (!rect) return
+  const invZoom = 1 / Math.max(0.25, zoom)
+  ctx.save()
+  ctx.fillStyle = 'rgba(91, 87, 209, 0.08)'
+  ctx.strokeStyle = '#5b57d1'
+  ctx.lineWidth = 1.25 * invZoom
+  ctx.setLineDash([])
+  ctx.fillRect(rect.x, rect.y, rect.width, rect.height)
+  ctx.strokeRect(rect.x, rect.y, rect.width, rect.height)
   ctx.restore()
 }

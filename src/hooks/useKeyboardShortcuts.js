@@ -2,9 +2,11 @@ import { useEffect } from 'react'
 import { TOP_TOOLS } from '../constants/canvasDefaults'
 
 export function useKeyboardShortcuts({
-  selectedId,
+  hasSelection,
   onUndo,
   onRedo,
+  onSelectAll,
+  onClearSelection,
   onDuplicateSelected,
   onDeleteSelected,
   onSelectTool,
@@ -75,9 +77,22 @@ export function useKeyboardShortcuts({
         onDuplicateSelected()
         return
       }
+      if (mod && event.key.toLowerCase() === 'a') {
+        event.preventDefault()
+        onSelectAll?.()
+        return
+      }
+
+      if (event.key === 'Escape') {
+        if (hasSelection) {
+          event.preventDefault()
+          onClearSelection?.()
+        }
+        return
+      }
 
       if (event.key === 'Delete' || event.key === 'Backspace') {
-        if (selectedId) {
+        if (hasSelection) {
           event.preventDefault()
           onDeleteSelected()
         }
@@ -121,17 +136,19 @@ export function useKeyboardShortcuts({
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [
+    hasSelection,
+    onClearSelection,
     onDeleteSelected,
     onDuplicateSelected,
     onInsertImage,
     onOpenIconPicker,
     onOpenShapePicker,
+    onSelectAll,
     onToggleToolLock,
     onRedo,
     onResetView,
     onSelectTool,
     onUndo,
     onZoomBy,
-    selectedId,
   ])
 }

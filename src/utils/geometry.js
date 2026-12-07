@@ -85,6 +85,184 @@ export function getElementBounds(el) {
   return normalizeRect(el.x, el.y, el.width, el.height)
 }
 
+export function getElementAABB(el) {
+  const bounds = getElementBounds(el)
+  if (!el.angle) return bounds
+  const cx = bounds.x + bounds.width / 2
+  const cy = bounds.y + bounds.height / 2
+  const corners = [
+    rotatePoint(bounds.x, bounds.y, cx, cy, el.angle),
+    rotatePoint(bounds.x + bounds.width, bounds.y, cx, cy, el.angle),
+    rotatePoint(bounds.x + bounds.width, bounds.y + bounds.height, cx, cy, el.angle),
+    rotatePoint(bounds.x, bounds.y + bounds.height, cx, cy, el.angle),
+  ]
+  return boundsFromCoords(
+    corners.map((c) => c.x),
+    corners.map((c) => c.y),
+  )
+}
+
+export function getSelectionBounds(elements) {
+  if (!elements || elements.length === 0) return null
+  if (elements.length === 1) return getElementBounds(elements[0])
+  let minX = Infinity
+  let minY = Infinity
+  let maxX = -Infinity
+  let maxY = -Infinity
+  for (const el of elements) {
+    const b = getElementAABB(el)
+    if (b.x < minX) minX = b.x
+    if (b.y < minY) minY = b.y
+    if (b.x + b.width > maxX) maxX = b.x + b.width
+    if (b.y + b.height > maxY) maxY = b.y + b.height
+  }
+  return {
+    x: minX,
+    y: minY,
+    width: Math.max(1, maxX - minX),
+    height: Math.max(1, maxY - minY),
+  }
+}
+
+function rectsOverlap(a, b) {
+  return (
+    a.x <= b.x + b.width &&
+    a.x + a.width >= b.x &&
+    a.y <= b.y + b.height &&
+    a.y + a.height >= b.y
+  )
+}
+
+function pointInRect(px, py, rect) {
+  return (
+    px >= rect.x &&
+    px <= rect.x + rect.width &&
+    py >= rect.y &&
+    py <= rect.y + rect.height
+  )
+}
+
+function segmentsIntersect(ax, ay, bx, by, cx, cy, dx, dy) {
+  const ccw = (p1x, p1y, p2x, p2y, p3x, p3y) =>
+    (p3y - p1y) * (p2x - p1x) > (p2y - p1y) * (p3x - p1x)
+  return (
+    ccw(ax, ay, cx, cy, dx, dy) !== ccw(bx, by, cx, cy, dx, dy) &&
+    ccw(ax, ay, bx, by, cx, cy) !== ccw(ax, ay, bx, by, dx, dy)
+  )
+}
+
+function segmentIntersectsRect(x1, y1, x2, y2, rect) {
+  if (pointInRect(x1, y1, rect) || pointInRect(x2, y2, rect)) return true
+  const rx1 = rect.x
+  const ry1 = rect.y
+  const rx2 = rect.x + rect.width
+  const ry2 = rect.y + rect.height
+  return (
+    segmentsIntersect(x1, y1, x2, y2, rx1, ry1, rx2, ry1) ||
+    segmentsIntersect(x1, y1, x2, y2, rx2, ry1, rx2, ry2) ||
+    segmentsIntersect(x1, y1, x2, y2, rx2, ry2, rx1, ry2) ||
+    segmentsIntersect(x1, y1, x2, y2, rx1, ry2, rx1, ry1)
+  )
+}
+
+function polylineIntersectsRect(pts, rect, el) {
+  const { cx, cy } = el.angle ? getElementCenter(el) : { cx: 0, cy: 0 }
+  const worldPts = el.angle
+    ? pts.map((p) => rotatePoint(p.x, p.y, cx, cy, el.angle))
+    : pts
+  if (worldPts.length === 1) {
+    return pointInRect(worldPts[0].x, worldPts[0].y, rect)
+  }
+  for (let i = 0; i < worldPts.length - 1; i++) {
+    if (
+      segmentIntersectsRect(
+        worldPts[i].x,
+        worldPts[i].y,
+        worldPts[i + 1].x,
+        worldPts[i + 1].y,
+        rect,
+      )
+    ) {
+      return true
+    }
+  }
+  return false
+}
+
+function rotatedBoxIntersectsRect(bounds, angle, rect) {
+  const cx = bounds.x + bounds.width / 2
+  const cy = bounds.y + bounds.height / 2
+  const boxCorners = [
+    rotatePoint(bounds.x, bounds.y, cx, cy, angle),
+    rotatePoint(bounds.x + bounds.width, bounds.y, cx, cy, angle),
+    rotatePoint(bounds.x + bounds.width, bounds.y + bounds.height, cx, cy, angle),
+    rotatePoint(bounds.x, bounds.y + bounds.height, cx, cy, angle),
+  ]
+  // Check if any corner of the rotated box is inside rect, or any edge intersects rect
+  for (let i = 0; i < 4; i++) {
+    const a = boxCorners[i]
+    const b = boxCorners[(i + 1) % 4]
+    if (segmentIntersectsRect(a.x, a.y, b.x, b.y, rect)) return true
+  }
+  // Check if rect is completely inside the rotated box by testing one rect corner in local space
+  const localCorner = rotatePoint(rect.x, rect.y, cx, cy, -angle)
+  return pointInRect(localCorner.x, localCorner.y, bounds)
+}
+
+export function elementIntersectsRect(el, rect) {
+  if (!rect) return false
+  const aabb = getElementAABB(el)
+  if (!rectsOverlap(aabb, rect)) return false
+
+  if (el.type === 'pen' && el.points?.length) {
+    return polylineIntersectsRect(el.points, rect, el)
+  }
+
+  if (el.type === 'line' || el.type === 'arrow') {
+    const x1 = el.x
+    const y1 = el.y
+    const x2 = el.x + el.width
+    const y2 = el.y + el.height
+
+    if (el.type === 'arrow' && el.arrowType === 'elbow') {
+      return polylineIntersectsRect(getElbowArrowPoints(el), rect, el)
+    }
+    if (el.type === 'arrow' && el.arrowType === 'curved') {
+      const { cpx, cpy } = getCurvedArrowControl(el)
+      const pts = []
+      const steps = 12
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps
+        const mt = 1 - t
+        pts.push({
+          x: mt * mt * x1 + 2 * mt * t * cpx + t * t * x2,
+          y: mt * mt * y1 + 2 * mt * t * cpy + t * t * y2,
+        })
+      }
+      return polylineIntersectsRect(pts, rect, el)
+    }
+    if (
+      el.type === 'arrow' &&
+      (!el.arrowType || el.arrowType === 'sharp') &&
+      el.bendOffset
+    ) {
+      const bend = getSharpArrowBendPoint(el)
+      return polylineIntersectsRect(
+        [{ x: x1, y: y1 }, bend, { x: x2, y: y2 }],
+        rect,
+        el,
+      )
+    }
+    return polylineIntersectsRect([{ x: x1, y: y1 }, { x: x2, y: y2 }], rect, el)
+  }
+
+  if (el.angle) {
+    return rotatedBoxIntersectsRect(getElementBounds(el), el.angle, rect)
+  }
+
+  return true
+}
+
 function pointToSegmentDist(px, py, x1, y1, x2, y2) {
   const dx = x2 - x1
   const dy = y2 - y1
@@ -123,15 +301,86 @@ export function toLocalPoint(el, wx, wy) {
 
 export const ROTATE_HANDLE_OFFSET = 22
 
-export function hitTestResizeHandle(el, wx, wy, zoom = 1) {
-  if (!el) return null
+function hitTestBoxHandles(bounds, lx, ly, zoom = 1, includeResize = true) {
   const invZoom = 1 / Math.max(0.25, zoom)
-  const bounds = getElementBounds(el)
   const pad = 6 * invZoom
   const sx = bounds.x - pad
   const sy = bounds.y - pad
   const sw = bounds.width + pad * 2
   const sh = bounds.height + pad * 2
+
+  const rotX = sx + sw / 2
+  const rotY = sy - ROTATE_HANDLE_OFFSET * invZoom
+  if (Math.hypot(lx - rotX, ly - rotY) <= 13 * invZoom) {
+    return 'rotate'
+  }
+
+  if (!includeResize) return null
+
+  const handles = [
+    { id: 'nw', x: sx, y: sy },
+    { id: 'ne', x: sx + sw, y: sy },
+    { id: 'se', x: sx + sw, y: sy + sh },
+    { id: 'sw', x: sx, y: sy + sh },
+  ]
+
+  for (const h of handles) {
+    if (Math.hypot(lx - h.x, ly - h.y) <= 10 * invZoom) {
+      return h.id
+    }
+  }
+
+  const edgeTol = 5 * invZoom
+  if (lx >= sx && lx <= sx + sw) {
+    if (Math.abs(ly - sy) <= edgeTol) return 'n'
+    if (Math.abs(ly - (sy + sh)) <= edgeTol) return 's'
+  }
+  if (ly >= sy && ly <= sy + sh) {
+    if (Math.abs(lx - sx) <= edgeTol) return 'w'
+    if (Math.abs(lx - (sx + sw)) <= edgeTol) return 'e'
+  }
+
+  return null
+}
+
+export function hitTestGroupResizeHandle(bounds, wx, wy, zoom = 1, angle = 0) {
+  if (!bounds) return null
+  let lx = wx
+  let ly = wy
+  if (angle) {
+    const cx = bounds.x + bounds.width / 2
+    const cy = bounds.y + bounds.height / 2
+    const local = rotatePoint(wx, wy, cx, cy, -angle)
+    lx = local.x
+    ly = local.y
+  }
+  return hitTestBoxHandles(bounds, lx, ly, zoom, true)
+}
+
+export function isPointInSelectionBounds(bounds, wx, wy, zoom = 1, angle = 0) {
+  if (!bounds) return false
+  let lx = wx
+  let ly = wy
+  if (angle) {
+    const cx = bounds.x + bounds.width / 2
+    const cy = bounds.y + bounds.height / 2
+    const local = rotatePoint(wx, wy, cx, cy, -angle)
+    lx = local.x
+    ly = local.y
+  }
+  const pad = 6 / Math.max(0.25, zoom)
+  return (
+    lx >= bounds.x - pad &&
+    lx <= bounds.x + bounds.width + pad &&
+    ly >= bounds.y - pad &&
+    ly <= bounds.y + bounds.height + pad
+  )
+}
+
+export function hitTestResizeHandle(el, wx, wy, zoom = 1) {
+  if (!el) return null
+  const invZoom = 1 / Math.max(0.25, zoom)
+  const bounds = getElementBounds(el)
   const local = toLocalPoint(el, wx, wy)
 
   const isElbowArrow = el.type === 'arrow' && el.arrowType === 'elbow'
@@ -145,38 +394,7 @@ export function hitTestResizeHandle(el, wx, wy, zoom = 1) {
 
   if (isElbowArrow) return null
 
-  const rotX = sx + sw / 2
-  const rotY = sy - ROTATE_HANDLE_OFFSET * invZoom
-  if (Math.hypot(local.x - rotX, local.y - rotY) <= 13 * invZoom) {
-    return 'rotate'
-  }
-
-  if (el.type === 'pen') return null
-
-  const handles = [
-    { id: 'nw', x: sx, y: sy },
-    { id: 'ne', x: sx + sw, y: sy },
-    { id: 'se', x: sx + sw, y: sy + sh },
-    { id: 'sw', x: sx, y: sy + sh },
-  ]
-
-  for (const h of handles) {
-    if (Math.hypot(local.x - h.x, local.y - h.y) <= 10 * invZoom) {
-      return h.id
-    }
-  }
-
-  const edgeTol = 5 * invZoom
-  if (local.x >= sx && local.x <= sx + sw) {
-    if (Math.abs(local.y - sy) <= edgeTol) return 'n'
-    if (Math.abs(local.y - (sy + sh)) <= edgeTol) return 's'
-  }
-  if (local.y >= sy && local.y <= sy + sh) {
-    if (Math.abs(local.x - sx) <= edgeTol) return 'w'
-    if (Math.abs(local.x - (sx + sw)) <= edgeTol) return 'e'
-  }
-
-  return null
+  return hitTestBoxHandles(bounds, local.x, local.y, zoom, el.type !== 'pen')
 }
 
 export function getCurvedArrowControl(elOrX1, y1, x2, y2) {

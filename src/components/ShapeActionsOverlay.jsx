@@ -1,4 +1,4 @@
-import { getElementBounds, rotatePoint } from '../utils/geometry'
+import { rotatePoint } from '../utils/geometry'
 import { CopyIcon, TrashIcon } from './CanvasIcons'
 import TooltipBadge from './ToolTip'
 
@@ -6,8 +6,7 @@ const ACTION_BAR_HEIGHT = 40
 const ACTION_BAR_HALF_WIDTH = 38
 const ROTATE_CLEARANCE = 18
 
-function getScreenSelectionBox(el, pan, zoom) {
-  const bounds = getElementBounds(el)
+function getScreenSelectionBox(bounds, angle, pan, zoom) {
   const pad = 6 / Math.max(0.25, zoom)
   const sx = bounds.x - pad
   const sy = bounds.y - pad
@@ -19,14 +18,14 @@ function getScreenSelectionBox(el, pan, zoom) {
   let minY = sy
   let maxY = sy + sh
 
-  if (el.angle) {
+  if (angle) {
     const cx = bounds.x + bounds.width / 2
     const cy = bounds.y + bounds.height / 2
     const corners = [
-      rotatePoint(sx, sy, cx, cy, el.angle),
-      rotatePoint(sx + sw, sy, cx, cy, el.angle),
-      rotatePoint(sx + sw, sy + sh, cx, cy, el.angle),
-      rotatePoint(sx, sy + sh, cx, cy, el.angle),
+      rotatePoint(sx, sy, cx, cy, angle),
+      rotatePoint(sx + sw, sy, cx, cy, angle),
+      rotatePoint(sx + sw, sy + sh, cx, cy, angle),
+      rotatePoint(sx, sy + sh, cx, cy, angle),
     ]
     minX = Math.min(...corners.map((c) => c.x))
     maxX = Math.max(...corners.map((c) => c.x))
@@ -52,7 +51,8 @@ function overlapsRotateHandle(cx, top, rotateHandlePos) {
 }
 
 export function ShapeActionsOverlay({
-  element,
+  selectionBounds,
+  selectionAngle = 0,
   pan,
   zoom,
   viewport,
@@ -60,9 +60,9 @@ export function ShapeActionsOverlay({
   onDuplicateSelected,
   onDeleteSelected,
 }) {
-  if (!element || !viewport.width || !viewport.height) return null
+  if (!selectionBounds || !viewport.width || !viewport.height) return null
 
-  const box = getScreenSelectionBox(element, pan, zoom)
+  const box = getScreenSelectionBox(selectionBounds, selectionAngle, pan, zoom)
   if (
     box.maxX < 0 ||
     box.minX > viewport.width ||

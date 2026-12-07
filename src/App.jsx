@@ -56,7 +56,7 @@ export function App() {
   const [toolLocked, setToolLocked] = useState(false)
 
   const [elements, setElements] = useState(initialCanvasState.elements) // Current canvas elements
-  const [selectedId, setSelectedId] = useState(null)
+  const [selectedIds, setSelectedIds] = useState([])
 
   const [history, setHistory] = useState([initialCanvasState.elements]) // Array containing previous canvas states
   const [historyIndex, setHistoryIndex] = useState(0) // Points to the currently active history state
@@ -95,28 +95,33 @@ export function App() {
   const canUndo = historyIndex > 0
   const canRedo = historyIndex < history.length - 1
 
-  const selectedElement = useMemo(
-    () => elements.find((el) => el.id === selectedId) ?? null,
-    [elements, selectedId],
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds])
+
+  const selectedElements = useMemo(
+    () => elements.filter((el) => selectedSet.has(el.id)),
+    [elements, selectedSet],
   )
 
-  const isTextMode = selectedElement
-    ? selectedElement.type === 'text'
+  const hasSelection = selectedElements.length > 0
+  const primarySelected = selectedElements[0] ?? null
+
+  const isTextMode = hasSelection
+    ? selectedElements.every((el) => el.type === 'text')
     : activeTool === 'text'
 
-  const isArrowMode = selectedElement
-    ? selectedElement.type === 'arrow'
+  const isArrowMode = hasSelection
+    ? selectedElements.every((el) => el.type === 'arrow')
     : activeTool === 'arrow'
 
-  const isLineMode = selectedElement
-    ? selectedElement.type === 'line'
+  const isLineMode = hasSelection
+    ? selectedElements.every((el) => el.type === 'line')
     : activeTool === 'line'
 
-  const isIconMode = Boolean(selectedElement?.isIcon)
+  const isIconMode = hasSelection && selectedElements.every((el) => el.isIcon)
 
   // memoize the active style props
   const activeStyleProps = useMemo(() => {
-    if (!selectedElement) {
+    if (!primarySelected) {
       return {
         ...defaultStyle,
         backgroundColor: isTextMode
@@ -126,19 +131,19 @@ export function App() {
     }
     const resolved = {
       backgroundColor:
-        selectedElement.backgroundColor ??
-        (selectedElement.type === 'text'
+        primarySelected.backgroundColor ??
+        (primarySelected.type === 'text'
           ? defaultStyle.textBackgroundColor
-          : selectedElement.isIcon
+          : primarySelected.isIcon
             ? 'transparent'
             : defaultStyle.backgroundColor),
       textBackgroundColor: defaultStyle.textBackgroundColor,
     }
     for (const key of INHERITED_STYLE_KEYS) {
-      resolved[key] = selectedElement[key] ?? defaultStyle[key]
+      resolved[key] = primarySelected[key] ?? defaultStyle[key]
     }
     return resolved
-  }, [defaultStyle, isTextMode, selectedElement])
+  }, [defaultStyle, isTextMode, primarySelected])
 
   // Save current state to history and clear future history if necessary
   const commitElements = useCallback(
@@ -163,7 +168,7 @@ export function App() {
     const nextIdx = historyIndex - 1
     setHistoryIndex(nextIdx)
     setElements(history[nextIdx])
-    setSelectedId(null)
+    setSelectedIds([])
   }, [canUndo, history, historyIndex])
 
   // Handle redo operation
@@ -172,7 +177,7 @@ export function App() {
     const nextIdx = historyIndex + 1
     setHistoryIndex(nextIdx)
     setElements(history[nextIdx])
-    setSelectedId(null)
+    setSelectedIds([])
   }, [canRedo, history, historyIndex])
 
   const handleUpdateStyle = useCallback(
@@ -188,9 +193,9 @@ export function App() {
         }
         return { ...prev, ...patch }
       })
-      if (!selectedId) return
+      if (!hasSelection) return
       const nextElements = elements.map((el) => {
-        if (el.id !== selectedId) return el
+        if (!selectedSet.has(el.id)) return el
         const updated = { ...el, ...patch }
         if (el.isIcon && 'strokeColor' in patch && el.iconBody) {
           updated.src = buildIconDataUrl({
@@ -217,63 +222,87 @@ export function App() {
       })
       commitElements(nextElements)
     },
-    [commitElements, elements, isIconMode, isTextMode, selectedId],
+    [commitElements, elements, hasSelection, isIconMode, isTextMode, selectedSet],
   )
 
   const handleLayerAction = useCallback(
     (action) => {
-      if (!selectedId) return
-      const idx = elements.findIndex((el) => el.id === selectedId)
-      if (idx === -1) return
-
+      if (!hasSelection) return
       const copy = [...elements]
-      const [item] = copy.splice(idx, 1)
 
       if (action === 'back') {
-        copy.unshift(item)
-      } else if (action === 'backward') {
-        copy.splice(Math.max(0, idx - 1), 0, item)
-      } else if (action === 'forward') {
-        copy.splice(Math.min(copy.length, idx + 1), 0, item)
-      } else if (action === 'front') {
-        copy.push(item)
+        const selected = copy.filter((el) => selectedSet.has(el.id))
+        const unselected = copy.filter((el) => !selectedSet.has(el.id))
+        commitElements([...selected, ...unselected])
+        return
       }
-
-      commitElements(copy)
+      if (action === 'front') {
+        const selected = copy.filter((el) => selectedSet.has(el.id))
+        const unselected = copy.filter((el) => !selectedSet.has(el.id))
+        commitElements([...unselected, ...selected])
+        return
+      }
+      if (action === 'backward') {
+        for (let i = 1; i < copy.length; i++) {
+          if (selectedSet.has(copy[i].id) && !selectedSet.has(copy[i - 1].id)) {
+            ;[copy[i - 1], copy[i]] = [copy[i], copy[i - 1]]
+          }
+        }
+        commitElements(copy)
+        return
+      }
+      if (action === 'forward') {
+        for (let i = copy.length - 2; i >= 0; i--) {
+          if (selectedSet.has(copy[i].id) && !selectedSet.has(copy[i + 1].id)) {
+            ;[copy[i], copy[i + 1]] = [copy[i + 1], copy[i]]
+          }
+        }
+        commitElements(copy)
+      }
     },
-    [commitElements, elements, selectedId],
+    [commitElements, elements, hasSelection, selectedSet],
   )
 
   const handleDeleteSelected = useCallback(() => {
-    if (!selectedId) return
-    commitElements(elements.filter((el) => el.id !== selectedId))
-    setSelectedId(null)
-  }, [commitElements, elements, selectedId])
+    if (!hasSelection) return
+    commitElements(elements.filter((el) => !selectedSet.has(el.id)))
+    setSelectedIds([])
+  }, [commitElements, elements, hasSelection, selectedSet])
 
   const handleDuplicateSelected = useCallback(() => {
-    if (!selectedElement) return
-    const clone = {
-      ...selectedElement,
+    if (!hasSelection) return
+    const clones = selectedElements.map((el) => ({
+      ...el,
       id: crypto.randomUUID(),
-      x: selectedElement.x + 20,
-      y: selectedElement.y + 20,
-      points: selectedElement.points?.map((pt) => ({
+      x: el.x + 20,
+      y: el.y + 20,
+      points: el.points?.map((pt) => ({
         x: pt.x + 20,
         y: pt.y + 20,
       })),
       seed: Math.floor(Math.random() * 100000),
-    }
-    commitElements([...elements, clone])
-    setSelectedId(clone.id)
-  }, [commitElements, elements, selectedElement])
+    }))
+    commitElements([...elements, ...clones])
+    setSelectedIds(clones.map((c) => c.id))
+  }, [commitElements, elements, hasSelection, selectedElements])
 
   const handleClearCanvas = useCallback(() => {
     if (elements.length === 0) return
     commitElements([])
-    setSelectedId(null)
+    setSelectedIds([])
   }, [commitElements, elements.length])
 
-  const showProperties = Boolean(selectedElement) || PROPERTY_TOOLS.has(activeTool)
+  const handleSelectAll = useCallback(() => {
+    if (elements.length === 0) return
+    setActiveTool('select')
+    setSelectedIds(elements.map((el) => el.id))
+  }, [elements])
+
+  const handleClearSelection = useCallback(() => {
+    setSelectedIds([])
+  }, [])
+
+  const showProperties = hasSelection || PROPERTY_TOOLS.has(activeTool)
 
   const handleResetView = useCallback(() => {
     setPan({ x: 0, y: 0 })
@@ -306,7 +335,7 @@ export function App() {
   const handleSelectTool = useCallback((toolId) => {
     setActiveTool(toolId)
     if (toolId !== 'select') {
-      setSelectedId(null)
+      setSelectedIds([])
     }
   }, [])
 
@@ -339,7 +368,7 @@ export function App() {
 
       commitElements([...elements, imageEl])
       setActiveTool('select')
-      setSelectedId(imageEl.id)
+      setSelectedIds([imageEl.id])
     },
     [commitElements, elements, pan.x, pan.y, showProperties, zoom],
   )
@@ -400,9 +429,11 @@ export function App() {
   }, [])
 
   useKeyboardShortcuts({
-    selectedId,
+    hasSelection,
     onUndo: handleUndo,
     onRedo: handleRedo,
+    onSelectAll: handleSelectAll,
+    onClearSelection: handleClearSelection,
     onDuplicateSelected: handleDuplicateSelected,
     onDeleteSelected: handleDeleteSelected,
     onSelectTool: handleSelectTool,
@@ -434,7 +465,7 @@ export function App() {
 
       <TopToolbar
         activeTool={activeTool}
-        hasSelection={Boolean(selectedElement)}
+        hasSelection={hasSelection}
         toolLocked={toolLocked}
         onSelectTool={handleSelectTool}
         onToggleToolLock={handleToggleToolLock}
@@ -463,7 +494,7 @@ export function App() {
       {showProperties && (
         <PropertiesPanel
           styleProps={activeStyleProps}
-          hasSelection={Boolean(selectedElement)}
+          hasSelection={hasSelection}
           isTextMode={isTextMode}
           isArrowMode={isArrowMode}
           isLineMode={isLineMode}
@@ -476,13 +507,13 @@ export function App() {
       <WhiteboardCanvas
         ref={canvasApiRef}
         elements={elements}
-        selectedId={selectedId}
+        selectedIds={selectedIds}
         activeTool={activeTool}
         styleProps={activeStyleProps}
         showGrid={showGrid}
         pan={pan}
         zoom={zoom}
-        onSelectElement={setSelectedId}
+        onSelectElements={setSelectedIds}
         onChangeElements={setElements}
         onCommitElements={commitElements}
         onPanChange={setPan}
@@ -492,7 +523,7 @@ export function App() {
         onAutoSwitchToSelect={(newId) => {
           if (toolLocked) return
           setActiveTool('select')
-          setSelectedId(newId)
+          setSelectedIds(newId ? [newId] : [])
         }}
       />
 
@@ -508,7 +539,7 @@ export function App() {
 
       <MobileControls
         activeTool={activeTool}
-        hasSelection={Boolean(selectedElement)}
+        hasSelection={hasSelection}
         showProperties={showProperties}
         isTextMode={isTextMode}
         isArrowMode={isArrowMode}
