@@ -59,10 +59,6 @@
   background-position: 0 0, 0 4px, 4px -4px, -4px 0;
 }
 
-.cursor-pen {
-  cursor: url("/cursors/pen.svg") 3 21, crosshair;
-}
-
 @keyframes laser-fade {
   0% {
     opacity: 1;

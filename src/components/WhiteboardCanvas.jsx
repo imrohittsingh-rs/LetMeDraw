@@ -211,13 +211,9 @@ export function WhiteboardCanvas({
         ? ''
         : activeTool === 'text'
           ? 'cursor-text'
-          : showPenCursor || showLaserCursor || showEraserCursor
+          : showPenCursor || showLaserCursor || showEraserCursor || DRAW_TOOL_IDS.has(activeTool) || activeTool === 'laser' || activeTool === 'eraser'
             ? 'cursor-none'
-            : DRAW_TOOL_IDS.has(activeTool)
-              ? 'cursor-pen'
-              : activeTool === 'laser' || activeTool === 'eraser'
-                ? 'cursor-none'
-                : 'cursor-crosshair'
+            : 'cursor-crosshair'
 
   const selectCursorStyle =
     !isPanning && activeTool === 'select' && !spacePressed
