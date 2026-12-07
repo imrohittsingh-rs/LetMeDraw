@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { useEffect, useId, useImperativeHandle, useRef, useState } from 'react'
 import { useCanvasInteractions } from '../hooks/useCanvasInteractions'
 import { renderElement, renderSelectionBox } from '../utils/canvasRenderer'
 import { InlineEditors } from './InlineEditors'
@@ -25,6 +25,7 @@ export function WhiteboardCanvas({
   const containerRef = useRef(null)
   const canvasRef = useRef(null)
   const imageCacheRef = useRef(new Map())
+  const gridPatternId = useId()
   const [viewport, setViewport] = useState({ width: 0, height: 0 })
 
   const {
@@ -189,13 +190,42 @@ export function WhiteboardCanvas({
       ? elements.find((el) => el.id === selectedId)
       : null
 
+  const gridStep = 20 * zoom
+  const gridOffsetX = ((pan.x % gridStep) + gridStep) % gridStep
+  const gridOffsetY = ((pan.y % gridStep) + gridStep) % gridStep
+  const gridDotRadius = Math.max(0.55, zoom)
+
   return (
     <div
       ref={containerRef}
-      className={`relative w-full h-full overflow-hidden ${
-        showGrid ? 'canvas-grid-light' : 'bg-white'
-      }`}
+      className="relative w-full h-full overflow-hidden bg-white"
     >
+      {showGrid && (
+        <svg
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 w-full h-full"
+        >
+          <defs>
+            <pattern
+              id={gridPatternId}
+              width={gridStep}
+              height={gridStep}
+              x={gridOffsetX}
+              y={gridOffsetY}
+              patternUnits="userSpaceOnUse"
+            >
+              <circle
+                cx={gridStep / 2}
+                cy={gridStep / 2}
+                r={gridDotRadius}
+                fill="#d8dce3"
+              />
+            </pattern>
+          </defs>
+          <rect width="100%" height="100%" fill={`url(#${gridPatternId})`} />
+        </svg>
+      )}
+
       <canvas
         ref={canvasRef}
         id="canvas"
@@ -206,7 +236,7 @@ export function WhiteboardCanvas({
         onPointerLeave={handlePointerLeave}
         onDoubleClick={handleDoubleClick}
         style={selectCursorStyle}
-        className={`block w-full h-full touch-none ${cursorClass}`}
+        className={`relative block w-full h-full touch-none ${cursorClass}`}
       />
 
       {(laserSegments.length > 0 || (activeTool === 'laser' && laserTip)) && (
