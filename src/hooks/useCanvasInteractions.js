@@ -3,6 +3,7 @@ import {
   adjustArrowHandleTo,
   createShapeDraft,
   finalizeNoteDraft,
+  formatSignedDegrees,
   moveElementBy,
   resizeElementTo,
   rotateElementTo,
@@ -79,6 +80,7 @@ export function useCanvasInteractions({
   const [hoverCursor, setHoverCursor] = useState(null)
   const [laserSegments, setLaserSegments] = useState([])
   const [laserTip, setLaserTip] = useState(null)
+  const [rotationFeedback, setRotationFeedback] = useState(null)
 
   useEffect(() => {
     if (laserSegments.length === 0) return
@@ -126,7 +128,7 @@ export function useCanvasInteractions({
 
     const canvas = canvasRef.current
     if (!canvas) return
-    const { x: wx, y: wy } = screenToWorld(event.clientX, event.clientY)
+    const { x: wx, y: wy, sx, sy } = screenToWorld(event.clientX, event.clientY)
 
     if (activeTool === 'hand' || spacePressed || event.button === 1) {
       canvas.setPointerCapture(event.pointerId)
@@ -183,18 +185,24 @@ export function useCanvasInteractions({
 
     if (activeTool === 'select') {
       const currentSelected = elements.find((el) => el.id === selectedId)
-      const handle = currentSelected ? hitTestResizeHandle(currentSelected, wx, wy) : null
+      const handle = currentSelected ? hitTestResizeHandle(currentSelected, wx, wy, zoom) : null
       if (currentSelected && handle === 'rotate') {
         canvas.setPointerCapture(event.pointerId)
         const { cx, cy } = getElementCenter(currentSelected)
+        const initialAngle = currentSelected.angle || 0
         setHoverCursor('grabbing')
+        setRotationFeedback({
+          x: sx,
+          y: sy,
+          label: formatSignedDegrees(initialAngle),
+        })
         interactionRef.current = {
           mode: 'rotate',
           elementId: currentSelected.id,
           cx,
           cy,
-          startPointerAngle: Math.atan2(wy - cy, wx - cx),
-          initialAngle: currentSelected.angle || 0,
+          prevPointerAngle: Math.atan2(wy - cy, wx - cx),
+          rawAngle: initialAngle,
           moved: false,
         }
         return
@@ -274,7 +282,7 @@ export function useCanvasInteractions({
         const { x: wx, y: wy } = screenToWorld(event.clientX, event.clientY)
         const currentSelected = elements.find((el) => el.id === selectedId)
         const handle = currentSelected
-          ? hitTestResizeHandle(currentSelected, wx, wy)
+          ? hitTestResizeHandle(currentSelected, wx, wy, zoom)
           : null
         const nextCursor = handle
           ? getHandleCursor(handle, currentSelected.angle, currentSelected)
@@ -296,7 +304,7 @@ export function useCanvasInteractions({
       return
     }
 
-    const { x: wx, y: wy } = screenToWorld(event.clientX, event.clientY)
+    const { x: wx, y: wy, sx, sy } = screenToWorld(event.clientX, event.clientY)
 
     if (interaction.mode === 'laser') {
       const samples = event.nativeEvent?.getCoalescedEvents?.() ?? [event]
@@ -355,6 +363,11 @@ export function useCanvasInteractions({
     if (interaction.mode === 'rotate') {
       interaction.moved = true
       const nextAngle = rotateElementTo(interaction, wx, wy, event.shiftKey)
+      setRotationFeedback({
+        x: sx,
+        y: sy,
+        label: formatSignedDegrees(nextAngle),
+      })
       onChangeElements((prev) =>
         prev.map((el) =>
           el.id === interaction.elementId ? { ...el, angle: nextAngle } : el,
@@ -440,6 +453,7 @@ export function useCanvasInteractions({
       ) {
         setHoverCursor('grab')
       }
+      if (interaction.mode === 'rotate') setRotationFeedback(null)
       if (interaction.moved) onCommitElements(elements)
       return
     }
@@ -504,6 +518,7 @@ export function useCanvasInteractions({
     hoverCursor,
     laserSegments,
     laserTip,
+    rotationFeedback,
     setTextDraft,
     setNoteDraft,
     commitTextDraft,

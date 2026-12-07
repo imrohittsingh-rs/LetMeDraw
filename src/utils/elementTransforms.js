@@ -185,14 +185,29 @@ export function adjustArrowHandleTo(initialEl, handle, wx, wy) {
   }
 }
 
-export function rotateElementTo({ initialAngle, startPointerAngle, cx, cy }, wx, wy, shiftKey) {
+export function rotateElementTo(interaction, wx, wy, shiftKey) {
+  const { cx, cy } = interaction
   const currentAngle = Math.atan2(wy - cy, wx - cx)
-  let nextAngle = initialAngle + (currentAngle - startPointerAngle)
+  let delta = currentAngle - interaction.prevPointerAngle
+  if (delta > Math.PI) delta -= Math.PI * 2
+  if (delta < -Math.PI) delta += Math.PI * 2
+  interaction.prevPointerAngle = currentAngle
+  interaction.rawAngle += delta
+
+  let nextAngle = interaction.rawAngle
   if (shiftKey) {
     const snap = Math.PI / 12 // 15-degree increments
     nextAngle = Math.round(nextAngle / snap) * snap
   }
   return nextAngle
+}
+
+export function formatSignedDegrees(angleRad) {
+  let deg = Math.round(((angleRad || 0) * 180) / Math.PI) % 360
+  if (deg > 180) deg -= 360
+  if (deg <= -180) deg += 360
+  if (deg === 0) return '0°'
+  return deg > 0 ? `+${deg}°` : `${deg}°`
 }
 
 function repositionForRotation(initialBounds, newLocalX, newLocalY, newW, newH, angle) {

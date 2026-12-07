@@ -6,7 +6,6 @@ import {
   getElementBounds,
   getSharpArrowBendPoint,
   isElbowHorizontal,
-  ROTATE_HANDLE_OFFSET,
 } from './geometry'
 import { buildCanvasFont } from './textUtils'
 import {
@@ -407,22 +406,23 @@ export function renderElement(ctx, el, imageCache, editingId = null) {
   ctx.restore()
 }
 
-function drawCircleHandle(ctx, x, y, radius, fill, stroke) {
+function drawCircleHandle(ctx, x, y, radius, fill, stroke, lineWidth = 1.5) {
   ctx.fillStyle = fill
   ctx.beginPath()
   ctx.arc(x, y, radius, 0, Math.PI * 2)
   ctx.fill()
   if (stroke) {
     ctx.strokeStyle = stroke
-    ctx.lineWidth = 1.5
+    ctx.lineWidth = lineWidth
     ctx.stroke()
   }
 }
 
-// purple selection box and corner resize squares
-export function renderSelectionBox(ctx, el) {
+// purple selection box and circular corner resize handles
+export function renderSelectionBox(ctx, el, zoom = 1) {
+  const invZoom = 1 / Math.max(0.25, zoom)
   const bounds = getElementBounds(el)
-  const pad = 6
+  const pad = 6 * invZoom
   const sx = bounds.x - pad
   const sy = bounds.y - pad
   const sw = bounds.width + pad * 2
@@ -441,20 +441,19 @@ export function renderSelectionBox(ctx, el) {
 
   if (!isElbowArrow) {
     ctx.strokeStyle = '#5b57d1'
-    ctx.lineWidth = 1.25
+    ctx.lineWidth = 1.25 * invZoom
     ctx.setLineDash([])
     ctx.strokeRect(sx, sy, sw, sh)
-    drawCircleHandle(ctx, sx + sw / 2, sy - ROTATE_HANDLE_OFFSET, 4.5, '#ffffff', '#5b57d1')
   }
 
   for (const h of getArrowHandles(el)) {
     if (h.kind === 'endpoint-active') {
-      drawCircleHandle(ctx, h.x, h.y, 9, 'rgba(91, 87, 209, 0.25)', null)
+      drawCircleHandle(ctx, h.x, h.y, 9 * invZoom, 'rgba(91, 87, 209, 0.25)', null)
     }
     if (h.kind === 'midpoint') {
-      drawCircleHandle(ctx, h.x, h.y, 4.5, '#b4b0f7', null)
+      drawCircleHandle(ctx, h.x, h.y, 4.5 * invZoom, '#b4b0f7', null)
     } else {
-      drawCircleHandle(ctx, h.x, h.y, 4.5, '#ffffff', '#5b57d1')
+      drawCircleHandle(ctx, h.x, h.y, 4.5 * invZoom, '#ffffff', '#5b57d1', 1.5 * invZoom)
     }
   }
 
@@ -463,7 +462,8 @@ export function renderSelectionBox(ctx, el) {
     return
   }
 
-  const handleSize = 8
+  const cornerRadius = 6 * invZoom
+  const cornerStrokeWidth = 1.5 * invZoom
   const handles = [
     { x: sx, y: sy },
     { x: sx + sw, y: sy },
@@ -472,19 +472,15 @@ export function renderSelectionBox(ctx, el) {
   ]
 
   for (const h of handles) {
-    ctx.fillStyle = '#ffffff'
-    ctx.strokeStyle = '#5b57d1'
-    ctx.lineWidth = 1.5
-    ctx.beginPath()
-    ctx.roundRect(
-      h.x - handleSize / 2,
-      h.y - handleSize / 2,
-      handleSize,
-      handleSize,
-      2,
+    drawCircleHandle(
+      ctx,
+      h.x,
+      h.y,
+      cornerRadius,
+      '#ffffff',
+      '#5b57d1',
+      cornerStrokeWidth,
     )
-    ctx.fill()
-    ctx.stroke()
   }
 
   ctx.restore()

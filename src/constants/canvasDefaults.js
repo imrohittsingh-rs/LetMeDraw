@@ -106,7 +106,7 @@ export const DEFAULT_STYLE = {
   textBackgroundColor: 'transparent',
   fillStyle: 'hachure',
   arrowType: 'sharp',
-  strokeWidth: 1.5,
+  strokeWidth: 3,
   strokeStyle: 'solid',
   sloppiness: 0,
   edges: 'sharp',

@@ -1,6 +1,12 @@
 import { useEffect, useId, useImperativeHandle, useRef, useState } from 'react'
 import { useCanvasInteractions } from '../hooks/useCanvasInteractions'
 import { renderElement, renderSelectionBox } from '../utils/canvasRenderer'
+import {
+  getElementBounds,
+  ROTATE_HANDLE_OFFSET,
+  rotatePoint,
+} from '../utils/geometry'
+import { RotateIcon } from './CanvasIcons'
 import { InlineEditors } from './InlineEditors'
 import { ShapeActionsOverlay } from './ShapeActionsOverlay'
 
@@ -39,6 +45,7 @@ export function WhiteboardCanvas({
     hoverCursor,
     laserSegments,
     laserTip,
+    rotationFeedback,
     setTextDraft,
     setNoteDraft,
     commitTextDraft,
@@ -115,7 +122,7 @@ export function WhiteboardCanvas({
     if (selectedId && !draftElement) {
       const selectedEl = elements.find((el) => el.id === selectedId)
       if (selectedEl) {
-        renderSelectionBox(ctx, selectedEl)
+        renderSelectionBox(ctx, selectedEl, zoom)
       }
     }
 
@@ -185,10 +192,28 @@ export function WhiteboardCanvas({
   const editingText = textDraft?.id
     ? elements.find((el) => el.id === textDraft.id)
     : null
-  const selectedElement =
+  const activeSelectedEl =
     selectedId && !draftElement && !textDraft && !noteDraft
       ? elements.find((el) => el.id === selectedId)
       : null
+  const selectedElement = rotationFeedback ? null : activeSelectedEl
+
+  let rotateHandlePos = null
+  if (
+    activeSelectedEl &&
+    !(activeSelectedEl.type === 'arrow' && activeSelectedEl.arrowType === 'elbow')
+  ) {
+    const invZoom = 1 / Math.max(0.25, zoom)
+    const bounds = getElementBounds(activeSelectedEl)
+    const cx = bounds.x + bounds.width / 2
+    const cy = bounds.y + bounds.height / 2
+    const localRotY = bounds.y - (6 + ROTATE_HANDLE_OFFSET) * invZoom
+    const worldRot = rotatePoint(cx, localRotY, cx, cy, activeSelectedEl.angle || 0)
+    rotateHandlePos = {
+      x: worldRot.x * zoom + pan.x,
+      y: worldRot.y * zoom + pan.y,
+    }
+  }
 
   const gridStep = 20 * zoom
   const gridOffsetX = ((pan.x % gridStep) + gridStep) % gridStep
@@ -265,14 +290,46 @@ export function WhiteboardCanvas({
         </svg>
       )}
 
+      {rotateHandlePos && (
+        <div
+          aria-hidden="true"
+          style={{
+            left: `${rotateHandlePos.x}px`,
+            top: `${rotateHandlePos.y}px`,
+            transform: `translate(-50%, -50%) rotate(${activeSelectedEl.angle || 0}rad)`,
+          }}
+          className="pointer-events-none absolute z-10 w-6 h-6 rounded-full bg-white border border-[#5b57d1] text-[#5b57d1] shadow-[0_1px_4px_rgba(0,0,0,0.12)] flex items-center justify-center"
+        >
+          <RotateIcon size={11} />
+        </div>
+      )}
+
       <ShapeActionsOverlay
         element={selectedElement}
         pan={pan}
         zoom={zoom}
         viewport={viewport}
+        rotateHandlePos={rotateHandlePos}
         onDuplicateSelected={onDuplicateSelected}
         onDeleteSelected={onDeleteSelected}
       />
+
+      {rotationFeedback && (
+        <div
+          aria-live="polite"
+          style={{
+            left: `${
+              viewport.width
+                ? Math.min(viewport.width - 40, Math.max(40, rotationFeedback.x))
+                : rotationFeedback.x
+            }px`,
+            top: `${Math.max(12, rotationFeedback.y - 44)}px`,
+          }}
+          className="pointer-events-none absolute z-30 -translate-x-1/2 rounded-lg border border-black/10 bg-[#1b1b1f] px-2 py-1 text-xs font-semibold tabular-nums text-white shadow-[0_2px_8px_rgba(0,0,0,0.18)]"
+        >
+          {rotationFeedback.label}
+        </div>
+      )}
 
       <InlineEditors
         textDraft={textDraft}

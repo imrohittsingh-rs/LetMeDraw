@@ -4,10 +4,11 @@ import TooltipBadge from './ToolTip'
 
 const ACTION_BAR_HEIGHT = 40
 const ACTION_BAR_HALF_WIDTH = 38
+const ROTATE_CLEARANCE = 18
 
 function getScreenSelectionBox(el, pan, zoom) {
   const bounds = getElementBounds(el)
-  const pad = 6
+  const pad = 6 / Math.max(0.25, zoom)
   const sx = bounds.x - pad
   const sy = bounds.y - pad
   const sw = bounds.width + pad * 2
@@ -41,11 +42,21 @@ function getScreenSelectionBox(el, pan, zoom) {
   }
 }
 
+function overlapsRotateHandle(cx, top, rotateHandlePos) {
+  if (!rotateHandlePos) return false
+  return (
+    Math.abs(cx - rotateHandlePos.x) < ACTION_BAR_HALF_WIDTH + ROTATE_CLEARANCE &&
+    top < rotateHandlePos.y + ROTATE_CLEARANCE &&
+    top + ACTION_BAR_HEIGHT > rotateHandlePos.y - ROTATE_CLEARANCE
+  )
+}
+
 export function ShapeActionsOverlay({
   element,
   pan,
   zoom,
   viewport,
+  rotateHandlePos,
   onDuplicateSelected,
   onDeleteSelected,
 }) {
@@ -64,27 +75,54 @@ export function ShapeActionsOverlay({
   const isDesktop = viewport.width >= 640
   const topSafe = 74
   const bottomSafe = isDesktop ? viewport.height - 62 : viewport.height - 118
-  const isElbowArrow = element.type === 'arrow' && element.arrowType === 'elbow'
-
-  const belowTop = box.maxY + 10
-  const aboveTop = box.minY - (isElbowArrow ? 10 : 34) - ACTION_BAR_HEIGHT
-
-  let top = belowTop
-  let tooltipPosition = 'bottom'
-
-  if (belowTop + ACTION_BAR_HEIGHT > bottomSafe) {
-    if (aboveTop >= topSafe) {
-      top = aboveTop
-      tooltipPosition = 'top'
-    } else {
-      top = Math.max(topSafe, Math.min(bottomSafe - ACTION_BAR_HEIGHT, belowTop))
-    }
-  }
 
   const rawCenterX = (box.minX + box.maxX) / 2
   const minCenterX = ACTION_BAR_HALF_WIDTH + 12
   const maxCenterX = Math.max(minCenterX, viewport.width - ACTION_BAR_HALF_WIDTH - 12)
-  const centerX = Math.min(maxCenterX, Math.max(minCenterX, rawCenterX))
+  let centerX = Math.min(maxCenterX, Math.max(minCenterX, rawCenterX))
+
+  const belowTop = box.maxY + 12
+  const rotateIsOnTop =
+    rotateHandlePos && rotateHandlePos.y < (box.minY + box.maxY) / 2
+  const aboveBaseY = rotateIsOnTop
+    ? Math.min(box.minY - 12, rotateHandlePos.y - ROTATE_CLEARANCE)
+    : box.minY - 12
+  const aboveTop = aboveBaseY - ACTION_BAR_HEIGHT
+
+  let top = belowTop
+  let tooltipPosition = 'bottom'
+
+  const belowFits =
+    belowTop + ACTION_BAR_HEIGHT <= bottomSafe &&
+    !overlapsRotateHandle(centerX, belowTop, rotateHandlePos)
+  const aboveFits =
+    aboveTop >= topSafe &&
+    !overlapsRotateHandle(centerX, aboveTop, rotateHandlePos)
+
+  if (!belowFits) {
+    if (aboveFits) {
+      top = aboveTop
+      tooltipPosition = 'top'
+    } else {
+      top = Math.max(topSafe, Math.min(bottomSafe - ACTION_BAR_HEIGHT, belowTop))
+      if (overlapsRotateHandle(centerX, top, rotateHandlePos)) {
+        const pushedUp = rotateHandlePos.y - ROTATE_CLEARANCE - ACTION_BAR_HEIGHT
+        const pushedDown = rotateHandlePos.y + ROTATE_CLEARANCE
+        if (pushedUp >= topSafe) {
+          top = pushedUp
+          tooltipPosition = 'top'
+        } else if (pushedDown + ACTION_BAR_HEIGHT <= bottomSafe) {
+          top = pushedDown
+        } else {
+          const rightCenter =
+            rotateHandlePos.x + ROTATE_CLEARANCE + ACTION_BAR_HALF_WIDTH
+          const leftCenter =
+            rotateHandlePos.x - ROTATE_CLEARANCE - ACTION_BAR_HALF_WIDTH
+          centerX = rightCenter <= maxCenterX ? rightCenter : Math.max(minCenterX, leftCenter)
+        }
+      }
+    }
+  }
 
   return (
     <div

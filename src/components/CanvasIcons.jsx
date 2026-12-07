@@ -1,7 +1,7 @@
 import { isShapeType } from '../constants/shapesCatalog'
 import { ShapeGlyph } from './ShapePicker'
 import { BsArrowRight, BsCursor, BsCursorFill } from 'react-icons/bs'
-import { FaNoteSticky, FaRegNoteSticky } from 'react-icons/fa6'
+import { FaArrowsRotate, FaNoteSticky, FaRegNoteSticky } from 'react-icons/fa6'
 import {
   LuActivity,
   LuAlignCenter,
@@ -83,6 +83,7 @@ export {
   LuMousePointerClick as LaserIcon,
   LuPlus as PlusIcon,
   LuRedo2 as RedoIcon,
+  FaArrowsRotate as RotateIcon,
   LuSearch as SearchIcon,
   LuShapes as IconsIcon,
   LuSlidersHorizontal as SlidersIcon,

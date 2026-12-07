@@ -121,12 +121,13 @@ export function toLocalPoint(el, wx, wy) {
   return rotatePoint(wx, wy, cx, cy, -el.angle)
 }
 
-export const ROTATE_HANDLE_OFFSET = 20
+export const ROTATE_HANDLE_OFFSET = 22
 
-export function hitTestResizeHandle(el, wx, wy) {
+export function hitTestResizeHandle(el, wx, wy, zoom = 1) {
   if (!el) return null
+  const invZoom = 1 / Math.max(0.25, zoom)
   const bounds = getElementBounds(el)
-  const pad = 6
+  const pad = 6 * invZoom
   const sx = bounds.x - pad
   const sy = bounds.y - pad
   const sw = bounds.width + pad * 2
@@ -136,7 +137,7 @@ export function hitTestResizeHandle(el, wx, wy) {
   const isElbowArrow = el.type === 'arrow' && el.arrowType === 'elbow'
 
   for (const h of getArrowHandles(el)) {
-    const tol = h.id === 'arrow-start' || h.id === 'arrow-end' ? 5.5 : 8
+    const tol = (h.id === 'arrow-start' || h.id === 'arrow-end' ? 5.5 : 8) * invZoom
     if (Math.hypot(local.x - h.x, local.y - h.y) <= tol) {
       return h.id
     }
@@ -145,8 +146,8 @@ export function hitTestResizeHandle(el, wx, wy) {
   if (isElbowArrow) return null
 
   const rotX = sx + sw / 2
-  const rotY = sy - ROTATE_HANDLE_OFFSET
-  if (Math.hypot(local.x - rotX, local.y - rotY) <= 9) {
+  const rotY = sy - ROTATE_HANDLE_OFFSET * invZoom
+  if (Math.hypot(local.x - rotX, local.y - rotY) <= 13 * invZoom) {
     return 'rotate'
   }
 
@@ -160,12 +161,12 @@ export function hitTestResizeHandle(el, wx, wy) {
   ]
 
   for (const h of handles) {
-    if (Math.abs(local.x - h.x) <= 8 && Math.abs(local.y - h.y) <= 8) {
+    if (Math.hypot(local.x - h.x, local.y - h.y) <= 10 * invZoom) {
       return h.id
     }
   }
 
-  const edgeTol = 5
+  const edgeTol = 5 * invZoom
   if (local.x >= sx && local.x <= sx + sw) {
     if (Math.abs(local.y - sy) <= edgeTol) return 'n'
     if (Math.abs(local.y - (sy + sh)) <= edgeTol) return 's'
