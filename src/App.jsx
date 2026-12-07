@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BottomControls } from './components/BottomControls'
 import { IconPicker } from './components/IconPicker'
 import { MobileControls } from './components/MobileControls'
@@ -13,6 +13,7 @@ import {
 } from './constants/canvasDefaults'
 import { SHAPE_IDS } from './constants/shapesCatalog'
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
+import { loadCanvasState, saveCanvasState } from './utils/canvasStorage'
 import { buildIconDataUrl } from './utils/iconSvg'
 import { measureTextBox } from './utils/textUtils'
 
@@ -45,21 +46,51 @@ export function App() {
   const canvasApiRef = useRef(null)
   const imageInputRef = useRef(null)
 
+  const [initialCanvasState] = useState(loadCanvasState)
+
   const [activeTool, setActiveTool] = useState('pen')
   const [defaultStyle, setDefaultStyle] = useState(DEFAULT_STYLE)
-  const [showGrid, setShowGrid] = useState(false)
+  const [showGrid, setShowGrid] = useState(initialCanvasState.showGrid)
   const [iconPickerOpen, setIconPickerOpen] = useState(false)
   const [shapePickerOpen, setShapePickerOpen] = useState(false)
   const [toolLocked, setToolLocked] = useState(false)
 
-  const [elements, setElements] = useState([]) // Current canvas elements
+  const [elements, setElements] = useState(initialCanvasState.elements) // Current canvas elements
   const [selectedId, setSelectedId] = useState(null)
 
-  const [history, setHistory] = useState([[]]) // Array containing previous canvas states
+  const [history, setHistory] = useState([initialCanvasState.elements]) // Array containing previous canvas states
   const [historyIndex, setHistoryIndex] = useState(0) // Points to the currently active history state
 
-  const [pan, setPan] = useState({ x: 0, y: 0 })
-  const [zoom, setZoom] = useState(1)
+  const [pan, setPan] = useState(initialCanvasState.pan)
+  const [zoom, setZoom] = useState(initialCanvasState.zoom)
+
+  const latestCanvasStateRef = useRef({
+    elements,
+    pan,
+    zoom,
+    showGrid,
+  })
+
+  useEffect(() => {
+    const next = { elements, pan, zoom, showGrid }
+    latestCanvasStateRef.current = next
+    const timer = setTimeout(() => {
+      saveCanvasState(next)
+    }, 250)
+    return () => clearTimeout(timer)
+  }, [elements, pan, zoom, showGrid])
+
+  useEffect(() => {
+    const flushSave = () => {
+      saveCanvasState(latestCanvasStateRef.current)
+    }
+    window.addEventListener('pagehide', flushSave)
+    window.addEventListener('beforeunload', flushSave)
+    return () => {
+      window.removeEventListener('pagehide', flushSave)
+      window.removeEventListener('beforeunload', flushSave)
+    }
+  }, [])
 
   const canUndo = historyIndex > 0
   const canRedo = historyIndex < history.length - 1
