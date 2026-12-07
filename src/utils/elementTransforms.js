@@ -1,4 +1,5 @@
 import { MIN_NOTE_HEIGHT, MIN_NOTE_WIDTH } from '../constants/canvasDefaults'
+import { isShapeType } from '../constants/shapesCatalog'
 import {
   getElementBounds,
   isElbowHorizontal,
@@ -388,12 +389,7 @@ export function updateDrawDraft(draft, startX, startY, wx, wy, shiftKey) {
   let dy = wy - startY
 
   if (shiftKey) {
-    if (
-      draft.type === 'rectangle' ||
-      draft.type === 'diamond' ||
-      draft.type === 'triangle' ||
-      draft.type === 'circle'
-    ) {
+    if (isShapeType(draft.type)) {
       const size = Math.max(Math.abs(dx), Math.abs(dy))
       dx = (dx < 0 ? -1 : 1) * size
       dy = (dy < 0 ? -1 : 1) * size

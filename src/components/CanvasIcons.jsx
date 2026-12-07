@@ -1,3 +1,5 @@
+import { isShapeType } from '../constants/shapesCatalog'
+import { ShapeGlyph } from './ShapePicker'
 import { BsArrowRight, BsCursor, BsCursorFill } from 'react-icons/bs'
 import { FaNoteSticky, FaRegNoteSticky } from 'react-icons/fa6'
 import {
@@ -105,6 +107,9 @@ export function ToolIcon({ toolId, active = false, size = 17, className }) {
     text: active ? PiTextTFill : PiTextT,
     note: active ? FaNoteSticky : FaRegNoteSticky,
     eraser: active ? PiEraserFill : PiEraser,
+  }
+  if (!map[toolId] && isShapeType(toolId)) {
+    return <ShapeGlyph shapeId={toolId} active={active} size={size} className={className} />
   }
   const Icon = map[toolId] ?? (active ? RiPencilFill : RiPencilLine)
   return <Icon size={size} className={className} aria-hidden="true" />

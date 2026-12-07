@@ -10,6 +10,7 @@ export function useKeyboardShortcuts({
   onSelectTool,
   onInsertImage,
   onOpenIconPicker,
+  onOpenShapePicker,
   onToggleToolLock,
   onZoomBy,
   onResetView,
@@ -102,6 +103,11 @@ export function useKeyboardShortcuts({
         onOpenIconPicker?.()
         return
       }
+      if (key === 'S') {
+        event.preventDefault()
+        onOpenShapePicker?.()
+        return
+      }
       if (key === 'U') {
         onSelectTool('laser')
         return
@@ -119,6 +125,7 @@ export function useKeyboardShortcuts({
     onDuplicateSelected,
     onInsertImage,
     onOpenIconPicker,
+    onOpenShapePicker,
     onToggleToolLock,
     onRedo,
     onResetView,

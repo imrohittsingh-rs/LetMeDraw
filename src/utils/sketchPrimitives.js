@@ -36,7 +36,7 @@ export function traceRoundedRect(ctx, x, y, w, h, radius) {
   ctx.closePath()
 }
 
-function tracePolygon(ctx, pts, minSize, rounded) {
+export function tracePolygon(ctx, pts, minSize, rounded) {
   ctx.beginPath()
   if (!rounded || minSize < 12) {
     ctx.moveTo(pts[0].x, pts[0].y)
@@ -67,35 +67,6 @@ function tracePolygon(ctx, pts, minSize, rounded) {
   ctx.closePath()
 }
 
-export function traceDiamond(ctx, x, y, w, h, rounded) {
-  const cx = x + w / 2
-  const cy = y + h / 2
-  tracePolygon(
-    ctx,
-    [
-      { x: cx, y },
-      { x: x + w, y: cy },
-      { x: cx, y: y + h },
-      { x, y: cy },
-    ],
-    Math.min(w, h),
-    rounded,
-  )
-}
-
-export function traceTriangle(ctx, x, y, w, h, rounded) {
-  tracePolygon(
-    ctx,
-    [
-      { x: x + w / 2, y },
-      { x: x + w, y: y + h },
-      { x, y: y + h },
-    ],
-    Math.min(w, h),
-    rounded,
-  )
-}
-
 export function traceEllipse(ctx, x, y, w, h) {
   ctx.beginPath()
   ctx.ellipse(
@@ -107,6 +78,81 @@ export function traceEllipse(ctx, x, y, w, h) {
     0,
     Math.PI * 2,
   )
+}
+
+export function traceHeart(ctx, x, y, w, h) {
+  ctx.beginPath()
+  ctx.moveTo(x + w * 0.5, y + h * 0.26)
+  ctx.bezierCurveTo(x + w * 0.5, y + h * 0.02, x + w, y + h * 0.02, x + w, y + h * 0.34)
+  ctx.bezierCurveTo(x + w, y + h * 0.62, x + w * 0.68, y + h * 0.82, x + w * 0.5, y + h)
+  ctx.bezierCurveTo(x + w * 0.32, y + h * 0.82, x, y + h * 0.62, x, y + h * 0.34)
+  ctx.bezierCurveTo(x, y + h * 0.02, x + w * 0.5, y + h * 0.02, x + w * 0.5, y + h * 0.26)
+  ctx.closePath()
+}
+
+export function traceCloud(ctx, x, y, w, h) {
+  ctx.beginPath()
+  ctx.moveTo(x + w * 0.22, y + h * 0.92)
+  ctx.bezierCurveTo(x + w * 0.02, y + h * 0.92, x, y + h * 0.58, x + w * 0.16, y + h * 0.5)
+  ctx.bezierCurveTo(
+    x + w * 0.14,
+    y + h * 0.26,
+    x + w * 0.36,
+    y + h * 0.14,
+    x + w * 0.52,
+    y + h * 0.22,
+  )
+  ctx.bezierCurveTo(
+    x + w * 0.64,
+    y + h * 0.08,
+    x + w * 0.88,
+    y + h * 0.18,
+    x + w * 0.86,
+    y + h * 0.44,
+  )
+  ctx.bezierCurveTo(x + w * 1.02, y + h * 0.5, x + w, y + h * 0.92, x + w * 0.78, y + h * 0.92)
+  ctx.lineTo(x + w * 0.22, y + h * 0.92)
+  ctx.closePath()
+}
+
+export function traceSpeechOval(ctx, x, y, w, h) {
+  ctx.beginPath()
+  ctx.moveTo(x + w * 0.5, y)
+  ctx.bezierCurveTo(x + w * 0.8, y, x + w, y + h * 0.16, x + w, y + h * 0.38)
+  ctx.bezierCurveTo(x + w, y + h * 0.6, x + w * 0.78, y + h * 0.76, x + w * 0.5, y + h * 0.76)
+  ctx.bezierCurveTo(
+    x + w * 0.44,
+    y + h * 0.76,
+    x + w * 0.39,
+    y + h * 0.75,
+    x + w * 0.36,
+    y + h * 0.74,
+  )
+  ctx.lineTo(x + w * 0.16, y + h)
+  ctx.lineTo(x + w * 0.23, y + h * 0.71)
+  ctx.bezierCurveTo(x + w * 0.08, y + h * 0.64, x, y + h * 0.52, x, y + h * 0.38)
+  ctx.bezierCurveTo(x, y + h * 0.16, x + w * 0.2, y, x + w * 0.5, y)
+  ctx.closePath()
+}
+
+export function traceArchDown(ctx, x, y, w, h) {
+  ctx.beginPath()
+  ctx.moveTo(x, y)
+  ctx.lineTo(x + w, y)
+  ctx.lineTo(x + w, y + h * 0.55)
+  ctx.bezierCurveTo(x + w, y + h * 0.86, x + w * 0.78, y + h, x + w * 0.5, y + h)
+  ctx.bezierCurveTo(x + w * 0.22, y + h, x, y + h * 0.86, x, y + h * 0.55)
+  ctx.closePath()
+}
+
+export function traceArchUp(ctx, x, y, w, h) {
+  ctx.beginPath()
+  ctx.moveTo(x, y + h)
+  ctx.lineTo(x, y + h * 0.45)
+  ctx.bezierCurveTo(x, y + h * 0.14, x + w * 0.22, y, x + w * 0.5, y)
+  ctx.bezierCurveTo(x + w * 0.78, y, x + w, y + h * 0.14, x + w, y + h * 0.45)
+  ctx.lineTo(x + w, y + h)
+  ctx.closePath()
 }
 
 function drawHatchPass(ctx, x, y, height, diag, step, jitter, rng, reverse) {

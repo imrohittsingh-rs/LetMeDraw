@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import { TOP_TOOLS } from '../constants/canvasDefaults'
+import { isShapeType, SHAPES_BY_ID } from '../constants/shapesCatalog'
 import { useOutsideClick } from '../hooks/useOutsideClick'
 import {
   CopyIcon,
@@ -12,6 +13,7 @@ import {
   TrashIcon,
   UnlockIcon,
 } from './CanvasIcons'
+import { ShapeGlyph, ShapesMenuIcon } from './ShapePicker'
 import TooltipBadge from './ToolTip'
 
 export function TopToolbar({
@@ -22,6 +24,7 @@ export function TopToolbar({
   onToggleToolLock,
   onInsertImage,
   onOpenIconPicker,
+  onOpenShapePicker,
   onDuplicateSelected,
   onDeleteSelected,
   onClearCanvas,
@@ -32,9 +35,22 @@ export function TopToolbar({
 
   useOutsideClick(moreRef, moreOpen, closeMore)
 
+  const isExtraShapeActive =
+    isShapeType(activeTool) && !TOP_TOOLS.some((t) => t.id === activeTool)
+  const extraShapeLabel = isExtraShapeActive
+    ? SHAPES_BY_ID[activeTool]?.label || 'More shapes'
+    : 'More shapes'
+
   const moreItems = [
     { label: 'Insert image', shortcut: 'Shift+I', onClick: onInsertImage, Icon: ImageIcon },
     { label: 'Insert icon', shortcut: 'I', onClick: onOpenIconPicker, Icon: IconsIcon },
+    {
+      label: 'More shapes',
+      shortcut: 'S',
+      active: isExtraShapeActive,
+      onClick: onOpenShapePicker,
+      Icon: ShapesMenuIcon,
+    },
     {
       label: 'Laser pointer',
       shortcut: 'U',
@@ -112,11 +128,17 @@ export function TopToolbar({
         <div ref={moreRef} className="relative shrink-0">
           <button
             type="button"
-            aria-label={activeTool === 'laser' ? 'Laser pointer (More options)' : 'More options'}
+            aria-label={
+              activeTool === 'laser'
+                ? 'Laser pointer (More options)'
+                : isExtraShapeActive
+                  ? `${extraShapeLabel} (More options)`
+                  : 'More options'
+            }
             aria-expanded={moreOpen}
             onClick={() => setMoreOpen((prev) => !prev)}
             className={`group relative w-9 h-9 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
-              activeTool === 'laser'
+              activeTool === 'laser' || isExtraShapeActive
                 ? 'bg-[#e0dfff] text-[#030064]'
                 : 'text-[#1b1b1f] hover:bg-[#f3f3fa]'
             }`}
@@ -128,12 +150,20 @@ export function TopToolbar({
                   U
                 </span>
               </>
+            ) : isExtraShapeActive ? (
+              <ShapeGlyph shapeId={activeTool} active size={17} />
             ) : (
               <MoreVerticalIcon size={16} aria-hidden="true" />
             )}
             {!moreOpen && (
               <TooltipBadge
-                label={activeTool === 'laser' ? 'Laser pointer (U)' : 'More options'}
+                label={
+                  activeTool === 'laser'
+                    ? 'Laser pointer (U)'
+                    : isExtraShapeActive
+                      ? extraShapeLabel
+                      : 'More options'
+                }
                 align="right"
               />
             )}

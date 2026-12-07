@@ -3,6 +3,7 @@ import { BottomControls } from './components/BottomControls'
 import { IconPicker } from './components/IconPicker'
 import { MobileControls } from './components/MobileControls'
 import { PropertiesPanel } from './components/PropertiesPanel'
+import { ShapePicker } from './components/ShapePicker'
 import { TopMenu } from './components/TopMenu'
 import { TopToolbar } from './components/TopToolbar'
 import { WhiteboardCanvas } from './components/WhiteboardCanvas'
@@ -10,6 +11,7 @@ import {
   DEFAULT_STYLE,
   MAX_HISTORY_STEPS,
 } from './constants/canvasDefaults'
+import { SHAPE_IDS } from './constants/shapesCatalog'
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
 import { buildIconDataUrl } from './utils/iconSvg'
 import { measureTextBox } from './utils/textUtils'
@@ -31,10 +33,7 @@ const INHERITED_STYLE_KEYS = [
 ]
 
 const PROPERTY_TOOLS = new Set([
-  'rectangle',
-  'diamond',
-  'triangle',
-  'circle',
+  ...SHAPE_IDS,
   'arrow',
   'line',
   'pen',
@@ -50,6 +49,7 @@ export function App() {
   const [defaultStyle, setDefaultStyle] = useState(DEFAULT_STYLE)
   const [showGrid, setShowGrid] = useState(false)
   const [iconPickerOpen, setIconPickerOpen] = useState(false)
+  const [shapePickerOpen, setShapePickerOpen] = useState(false)
   const [toolLocked, setToolLocked] = useState(false)
 
   const [elements, setElements] = useState([]) // Current canvas elements
@@ -342,7 +342,13 @@ export function App() {
   )
 
   const handleOpenIconPicker = useCallback(() => {
+    setShapePickerOpen(false)
     setIconPickerOpen((prev) => !prev)
+  }, [])
+
+  const handleOpenShapePicker = useCallback(() => {
+    setIconPickerOpen(false)
+    setShapePickerOpen((prev) => !prev)
   }, [])
 
   const handleSelectIcon = useCallback(
@@ -371,6 +377,7 @@ export function App() {
     onSelectTool: handleSelectTool,
     onInsertImage: handleInsertImage,
     onOpenIconPicker: handleOpenIconPicker,
+    onOpenShapePicker: handleOpenShapePicker,
     onToggleToolLock: handleToggleToolLock,
     onZoomBy: handleZoomBy,
     onResetView: handleResetView,
@@ -402,6 +409,7 @@ export function App() {
         onToggleToolLock={handleToggleToolLock}
         onInsertImage={handleInsertImage}
         onOpenIconPicker={handleOpenIconPicker}
+        onOpenShapePicker={handleOpenShapePicker}
         onDuplicateSelected={handleDuplicateSelected}
         onDeleteSelected={handleDeleteSelected}
         onClearCanvas={handleClearCanvas}
@@ -412,6 +420,13 @@ export function App() {
         strokeColor={activeStyleProps.strokeColor}
         onClose={() => setIconPickerOpen(false)}
         onSelectIcon={handleSelectIcon}
+      />
+
+      <ShapePicker
+        isOpen={shapePickerOpen}
+        activeTool={activeTool}
+        onClose={() => setShapePickerOpen(false)}
+        onSelectShape={handleSelectTool}
       />
 
       {showProperties && (
@@ -476,6 +491,7 @@ export function App() {
         onToggleToolLock={handleToggleToolLock}
         onInsertImage={handleInsertImage}
         onOpenIconPicker={handleOpenIconPicker}
+        onOpenShapePicker={handleOpenShapePicker}
         onUpdateStyle={handleUpdateStyle}
         onLayerAction={handleLayerAction}
         onUndo={handleUndo}

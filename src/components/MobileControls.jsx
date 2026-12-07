@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import { BACKGROUND_COLORS, STROKE_COLORS } from '../constants/canvasDefaults'
+import { isShapeType, SHAPES_CATALOG } from '../constants/shapesCatalog'
 import { useOutsideClick } from '../hooks/useOutsideClick'
 import {
   CopyIcon,
@@ -16,14 +17,8 @@ import {
   UndoIcon,
   UnlockIcon,
 } from './CanvasIcons'
+import { ShapeGlyph, ShapesMenuIcon } from './ShapePicker'
 import { StyleOptions } from './StyleOptions'
-
-const SHAPE_TOOLS = [
-  { id: 'rectangle', label: 'Rectangle' },
-  { id: 'diamond', label: 'Diamond' },
-  { id: 'triangle', label: 'Triangle' },
-  { id: 'circle', label: 'Ellipse' },
-]
 
 const LINE_TOOLS = [
   { id: 'arrow', label: 'Arrow' },
@@ -135,6 +130,7 @@ export function MobileControls({
   onToggleToolLock,
   onInsertImage,
   onOpenIconPicker,
+  onOpenShapePicker,
   onUpdateStyle,
   onLayerAction,
   onUndo,
@@ -149,7 +145,7 @@ export function MobileControls({
   const rootRef = useRef(null)
 
   const { strokeColor, backgroundColor } = styleProps
-  const isShapeActive = SHAPE_TOOLS.some((t) => t.id === activeTool)
+  const isShapeActive = isShapeType(activeTool)
   const isLineActive = LINE_TOOLS.some((t) => t.id === activeTool)
 
   const hideBackground = isArrowMode || isLineMode
@@ -166,7 +162,7 @@ export function MobileControls({
   useOutsideClick(rootRef, Boolean(visiblePopover), closePopover)
 
   const handleSelectTool = (toolId) => {
-    if (SHAPE_TOOLS.some((t) => t.id === toolId)) setLastShapeTool(toolId)
+    if (isShapeType(toolId)) setLastShapeTool(toolId)
     else if (LINE_TOOLS.some((t) => t.id === toolId)) setLastLineTool(toolId)
     setActivePopover(null)
     onSelectTool(toolId)
@@ -176,7 +172,7 @@ export function MobileControls({
     setActivePopover((prev) => (prev === name ? null : name))
 
   const subToolbarTools = isShapeActive
-    ? SHAPE_TOOLS
+    ? SHAPES_CATALOG
     : isLineActive
       ? LINE_TOOLS
       : null
@@ -210,6 +206,7 @@ export function MobileControls({
   const moreItems = [
     { label: 'Insert image', onClick: onInsertImage, Icon: ImageIcon },
     { label: 'Insert icon', onClick: onOpenIconPicker, Icon: IconsIcon },
+    { label: 'More shapes', onClick: onOpenShapePicker, Icon: ShapesMenuIcon },
     {
       label: 'Laser pointer',
       active: activeTool === 'laser',
@@ -339,7 +336,7 @@ export function MobileControls({
 
       {/* Floating Shape / Connector Sub-toolbar */}
       {subToolbarTools && (
-        <div className="fixed bottom-[108px] min-[410px]:bottom-[66px] left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 bg-white rounded-xl border border-black/8 shadow-[0_2px_10px_rgba(0,0,0,0.09),0_0_1px_rgba(0,0,0,0.06)] p-1">
+        <div className="fixed bottom-[108px] min-[410px]:bottom-[66px] left-1/2 -translate-x-1/2 z-30 max-w-[calc(100vw-24px)] overflow-x-auto panel-scroll flex items-center gap-1 bg-white rounded-xl border border-black/8 shadow-[0_2px_10px_rgba(0,0,0,0.09),0_0_1px_rgba(0,0,0,0.06)] p-1">
           {subToolbarTools.map((tool) => {
             const active = activeTool === tool.id
             return (
@@ -349,11 +346,15 @@ export function MobileControls({
                 aria-label={tool.label}
                 aria-pressed={active}
                 onClick={() => handleSelectTool(tool.id)}
-                className={`${BTN_SM} ${
+                className={`${BTN_SM} shrink-0 ${
                   active ? 'bg-[#e0dfff] text-[#030064]' : 'text-[#1b1b1f] hover:bg-[#f3f3fa]'
                 }`}
               >
-                <ToolIcon toolId={tool.id} active={active} size={17} />
+                {isShapeActive ? (
+                  <ShapeGlyph shapeId={tool.id} active={active} size={17} />
+                ) : (
+                  <ToolIcon toolId={tool.id} active={active} size={17} />
+                )}
               </button>
             )
           })}

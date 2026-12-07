@@ -1,3 +1,4 @@
+import { SHAPES_BY_ID } from '../constants/shapesCatalog'
 import {
   getArrowHandles,
   getCurvedArrowControl,
@@ -13,10 +14,14 @@ import {
   drawFillPattern,
   drawSketchyLine,
   getDashPattern,
-  traceDiamond,
+  traceArchDown,
+  traceArchUp,
+  traceCloud,
   traceEllipse,
+  traceHeart,
+  tracePolygon,
   traceRoundedRect,
-  traceTriangle,
+  traceSpeechOval,
   wrapTextLines,
 } from './sketchPrimitives'
 
@@ -27,11 +32,15 @@ function drawPolygonShape(
   rng,
   sloppiness,
   isRound,
-  tracePolygonFn,
-  drawSharpEdges,
+  vertices,
 ) {
   const { x, y, width, height } = bounds
-  const trace = () => tracePolygonFn(ctx, x, y, width, height, isRound)
+  const minSize = Math.min(width, height)
+  const scalePoints = (ox, oy, w, h) =>
+    vertices.map(([nx, ny]) => ({ x: ox + nx * w, y: oy + ny * h }))
+
+  const pts = scalePoints(x, y, width, height)
+  const trace = () => tracePolygon(ctx, pts, minSize, isRound)
   drawFillPattern(
     ctx,
     bounds,
@@ -46,20 +55,53 @@ function drawPolygonShape(
     const passes = sloppiness === 2 ? 2 : 1
     for (let i = 0; i < passes; i++) {
       const j = sloppiness * 1.1
-      tracePolygonFn(
-        ctx,
-        x + (rng() - 0.5) * j,
-        y + (rng() - 0.5) * j,
-        width + (rng() - 0.5) * j,
-        height + (rng() - 0.5) * j,
-        isRound,
-      )
+      const passPts =
+        sloppiness === 0
+          ? pts
+          : scalePoints(
+              x + (rng() - 0.5) * j,
+              y + (rng() - 0.5) * j,
+              width + (rng() - 0.5) * j,
+              height + (rng() - 0.5) * j,
+            )
+      tracePolygon(ctx, passPts, minSize, isRound)
       ctx.stroke()
     }
     return
   }
 
-  drawSharpEdges()
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i]
+    const b = pts[(i + 1) % pts.length]
+    drawSketchyLine(ctx, a.x, a.y, b.x, b.y, sloppiness, rng)
+  }
+}
+
+function drawSmoothShape(ctx, bounds, el, rng, sloppiness, traceFn, jitterScale = 1.5) {
+  const { x, y, width, height } = bounds
+  const trace = () => traceFn(ctx, x, y, width, height)
+  drawFillPattern(
+    ctx,
+    bounds,
+    el.fillStyle,
+    el.backgroundColor,
+    trace,
+    rng,
+    sloppiness,
+  )
+
+  const passes = sloppiness === 2 ? 2 : 1
+  for (let i = 0; i < passes; i++) {
+    const j = sloppiness * jitterScale
+    traceFn(
+      ctx,
+      x + (sloppiness ? (rng() - 0.5) * j : 0),
+      y + (sloppiness ? (rng() - 0.5) * j : 0),
+      width + (sloppiness ? (rng() - 0.5) * j : 0),
+      height + (sloppiness ? (rng() - 0.5) * j : 0),
+    )
+    ctx.stroke()
+  }
 }
 
 export function renderElement(ctx, el, imageCache, editingId = null) {
@@ -85,8 +127,18 @@ export function renderElement(ctx, el, imageCache, editingId = null) {
   ctx.lineJoin = isRound ? 'round' : 'miter'
   ctx.setLineDash(getDashPattern(el.strokeStyle || 'solid', el.strokeWidth || 3))
 
-  if (el.type === 'rectangle') {
-    const radius = isRound ? Math.min(20, Math.min(width, height) * 0.2) : 0
+  const shapeDef = SHAPES_BY_ID[el.type]
+
+  if (el.type === 'rectangle' || el.type === 'rounded-rectangle' || el.type === 'pill') {
+    const isCapsule = el.type === 'pill'
+    const isFixedRounded = el.type === 'rounded-rectangle'
+    const radius = isCapsule
+      ? Math.min(width, height) / 2
+      : isFixedRounded
+        ? Math.min(28, Math.min(width, height) * 0.24)
+        : isRound
+          ? Math.min(20, Math.min(width, height) * 0.2)
+          : 0
     const trace = () => traceRoundedRect(ctx, x, y, width, height, radius)
     drawFillPattern(
       ctx,
@@ -101,7 +153,7 @@ export function renderElement(ctx, el, imageCache, editingId = null) {
     if (sloppiness === 0) {
       trace()
       ctx.stroke()
-    } else if (isRound && radius > 2) {
+    } else if (isCapsule || isFixedRounded || (isRound && radius > 2)) {
       const passes = sloppiness === 2 ? 2 : 1
       for (let i = 0; i < passes; i++) {
         const j = sloppiness * 1.1
@@ -121,46 +173,20 @@ export function renderElement(ctx, el, imageCache, editingId = null) {
       drawSketchyLine(ctx, x + width, y + height, x, y + height, sloppiness, rng)
       drawSketchyLine(ctx, x, y + height, x, y, sloppiness, rng)
     }
-  } else if (el.type === 'diamond') {
-    drawPolygonShape(ctx, bounds, el, rng, sloppiness, isRound, traceDiamond, () => {
-      const cx = x + width / 2
-      const cy = y + height / 2
-      drawSketchyLine(ctx, cx, y, x + width, cy, sloppiness, rng)
-      drawSketchyLine(ctx, x + width, cy, cx, y + height, sloppiness, rng)
-      drawSketchyLine(ctx, cx, y + height, x, cy, sloppiness, rng)
-      drawSketchyLine(ctx, x, cy, cx, y, sloppiness, rng)
-    })
-  } else if (el.type === 'triangle') {
-    drawPolygonShape(ctx, bounds, el, rng, sloppiness, isRound, traceTriangle, () => {
-      const topX = x + width / 2
-      drawSketchyLine(ctx, topX, y, x + width, y + height, sloppiness, rng)
-      drawSketchyLine(ctx, x + width, y + height, x, y + height, sloppiness, rng)
-      drawSketchyLine(ctx, x, y + height, topX, y, sloppiness, rng)
-    })
   } else if (el.type === 'circle') {
-    const trace = () => traceEllipse(ctx, x, y, width, height)
-    drawFillPattern(
-      ctx,
-      bounds,
-      el.fillStyle,
-      el.backgroundColor,
-      trace,
-      rng,
-      sloppiness,
-    )
-
-    const passes = sloppiness === 0 ? 1 : sloppiness === 2 ? 2 : 1
-    for (let i = 0; i < passes; i++) {
-      const j = sloppiness * 1.5
-      traceEllipse(
-        ctx,
-        x + (sloppiness ? (rng() - 0.5) * j : 0),
-        y + (sloppiness ? (rng() - 0.5) * j : 0),
-        width + (sloppiness ? (rng() - 0.5) * j : 0),
-        height + (sloppiness ? (rng() - 0.5) * j : 0),
-      )
-      ctx.stroke()
-    }
+    drawSmoothShape(ctx, bounds, el, rng, sloppiness, traceEllipse)
+  } else if (el.type === 'heart') {
+    drawSmoothShape(ctx, bounds, el, rng, sloppiness, traceHeart, 1.2)
+  } else if (el.type === 'cloud') {
+    drawSmoothShape(ctx, bounds, el, rng, sloppiness, traceCloud, 1.2)
+  } else if (el.type === 'speech-oval') {
+    drawSmoothShape(ctx, bounds, el, rng, sloppiness, traceSpeechOval, 1.1)
+  } else if (el.type === 'arch-down') {
+    drawSmoothShape(ctx, bounds, el, rng, sloppiness, traceArchDown, 1.1)
+  } else if (el.type === 'arch-up') {
+    drawSmoothShape(ctx, bounds, el, rng, sloppiness, traceArchUp, 1.1)
+  } else if (shapeDef?.kind === 'polygon' && shapeDef.vertices) {
+    drawPolygonShape(ctx, bounds, el, rng, sloppiness, isRound, shapeDef.vertices)
   } else if (el.type === 'line' || el.type === 'arrow') {
     const x1 = el.x
     const y1 = el.y
