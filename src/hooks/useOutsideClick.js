@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 
+// Invokes onClose when a pointerdown occurs outside the referenced element
 export function useOutsideClick(ref, active, onClose) {
   useEffect(() => {
     if (!active) return

@@ -1,3 +1,4 @@
+// Creates a deterministic pseudo-random generator from an element seed
 export function createRng(seed) {
   let s = seed % 2147483647
   if (s <= 0) s += 2147483646
@@ -7,6 +8,7 @@ export function createRng(seed) {
   }
 }
 
+// Returns canvas lineDash array for solid, dashed, or dotted strokes
 export function getDashPattern(strokeStyle, strokeWidth) {
   if (strokeStyle === 'dashed') {
     return [Math.max(6, strokeWidth * 2.4), Math.max(5, strokeWidth * 1.8)]
@@ -17,6 +19,7 @@ export function getDashPattern(strokeStyle, strokeWidth) {
   return []
 }
 
+// Traces a rectangle path with optionally rounded corners
 export function traceRoundedRect(ctx, x, y, w, h, radius) {
   const r = Math.min(radius, w / 2, h / 2)
   ctx.beginPath()
@@ -36,6 +39,7 @@ export function traceRoundedRect(ctx, x, y, w, h, radius) {
   ctx.closePath()
 }
 
+// Traces a closed polygon path with sharp or rounded vertices
 export function tracePolygon(ctx, pts, minSize, rounded) {
   ctx.beginPath()
   if (!rounded || minSize < 12) {
@@ -67,6 +71,7 @@ export function tracePolygon(ctx, pts, minSize, rounded) {
   ctx.closePath()
 }
 
+// Traces an axis-aligned ellipse inside (x, y, w, h)
 export function traceEllipse(ctx, x, y, w, h) {
   ctx.beginPath()
   ctx.ellipse(
@@ -80,6 +85,7 @@ export function traceEllipse(ctx, x, y, w, h) {
   )
 }
 
+// Traces a heart silhouette inside (x, y, w, h)
 export function traceHeart(ctx, x, y, w, h) {
   ctx.beginPath()
   ctx.moveTo(x + w * 0.5, y + h * 0.26)
@@ -90,6 +96,7 @@ export function traceHeart(ctx, x, y, w, h) {
   ctx.closePath()
 }
 
+// Traces a cloud silhouette inside (x, y, w, h)
 export function traceCloud(ctx, x, y, w, h) {
   ctx.beginPath()
   ctx.moveTo(x + w * 0.22, y + h * 0.92)
@@ -115,6 +122,7 @@ export function traceCloud(ctx, x, y, w, h) {
   ctx.closePath()
 }
 
+// Traces an oval speech bubble with a bottom-left pointer tail
 export function traceSpeechOval(ctx, x, y, w, h) {
   ctx.beginPath()
   ctx.moveTo(x + w * 0.5, y)
@@ -135,6 +143,7 @@ export function traceSpeechOval(ctx, x, y, w, h) {
   ctx.closePath()
 }
 
+// Traces a flat-top, rounded-bottom arch shape
 export function traceArchDown(ctx, x, y, w, h) {
   ctx.beginPath()
   ctx.moveTo(x, y)
@@ -145,6 +154,7 @@ export function traceArchDown(ctx, x, y, w, h) {
   ctx.closePath()
 }
 
+// Traces a rounded-top, flat-bottom arch shape
 export function traceArchUp(ctx, x, y, w, h) {
   ctx.beginPath()
   ctx.moveTo(x, y + h)
@@ -155,6 +165,7 @@ export function traceArchUp(ctx, x, y, w, h) {
   ctx.closePath()
 }
 
+// Draws one diagonal hatch pass across a clipped shape bounds
 function drawHatchPass(ctx, x, y, height, diag, step, jitter, rng, reverse) {
   const yStart = reverse ? y + height + 4 : y - 4
   const yEnd = reverse ? y - 4 : y + height + 4
@@ -168,6 +179,7 @@ function drawHatchPass(ctx, x, y, height, diag, step, jitter, rng, reverse) {
   ctx.stroke()
 }
 
+// Renders solid, hachure, or cross-hatch fill inside the traced shape
 export function drawFillPattern(
   ctx,
   bounds,
@@ -208,6 +220,7 @@ export function drawFillPattern(
   ctx.restore()
 }
 
+// Strokes a straight or hand-drawn jittered line based on sloppiness
 export function drawSketchyLine(ctx, x1, y1, x2, y2, sloppiness, rng) {
   if (sloppiness === 0) {
     ctx.beginPath()
@@ -235,6 +248,7 @@ export function drawSketchyLine(ctx, x1, y1, x2, y2, sloppiness, rng) {
   }
 }
 
+// Wraps sticky-note text into lines fitting within maxWidth
 export function wrapTextLines(ctx, text, maxWidth) {
   const paragraphs = text.split('\n')
   const wrapped = []

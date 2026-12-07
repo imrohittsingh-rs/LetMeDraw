@@ -1,5 +1,10 @@
 import { useCallback, useRef, useState } from 'react'
-import { BACKGROUND_COLORS, STROKE_COLORS } from '../constants/canvasDefaults'
+import {
+  BACKGROUND_COLORS,
+  DRAW_TOOL_IDS,
+  DRAW_TOOLS,
+  STROKE_COLORS,
+} from '../constants/canvasDefaults'
 import { isShapeType, SHAPES_CATALOG } from '../constants/shapesCatalog'
 import { useOutsideClick } from '../hooks/useOutsideClick'
 import {
@@ -121,6 +126,7 @@ export function MobileControls({
   isTextMode = false,
   isArrowMode = false,
   isLineMode = false,
+  isDrawMode = false,
   isIconMode = false,
   toolLocked = false,
   styleProps,
@@ -142,11 +148,13 @@ export function MobileControls({
   const [activePopover, setActivePopover] = useState(null)
   const [lastShapeTool, setLastShapeTool] = useState('rectangle')
   const [lastLineTool, setLastLineTool] = useState('arrow')
+  const [lastDrawTool, setLastDrawTool] = useState('pen')
   const rootRef = useRef(null)
 
   const { strokeColor, backgroundColor } = styleProps
   const isShapeActive = isShapeType(activeTool)
   const isLineActive = LINE_TOOLS.some((t) => t.id === activeTool)
+  const isDrawActive = DRAW_TOOL_IDS.has(activeTool)
 
   const hideBackground = isArrowMode || isLineMode
 
@@ -164,6 +172,7 @@ export function MobileControls({
   const handleSelectTool = (toolId) => {
     if (isShapeType(toolId)) setLastShapeTool(toolId)
     else if (LINE_TOOLS.some((t) => t.id === toolId)) setLastLineTool(toolId)
+    else if (DRAW_TOOL_IDS.has(toolId)) setLastDrawTool(toolId)
     setActivePopover(null)
     onSelectTool(toolId)
   }
@@ -175,7 +184,9 @@ export function MobileControls({
     ? SHAPES_CATALOG
     : isLineActive
       ? LINE_TOOLS
-      : null
+      : isDrawActive
+        ? DRAW_TOOLS
+        : null
 
   const pointerLeft =
     visiblePopover === 'stroke'
@@ -189,7 +200,7 @@ export function MobileControls({
   const toolbarItems = [
     { id: 'hand', label: 'Hand (Pan)', toolId: 'hand', active: activeTool === 'hand' },
     { id: 'select', label: 'Selection', toolId: 'select', active: activeTool === 'select' },
-    { id: 'pen', label: 'Draw', toolId: 'pen', active: activeTool === 'pen' },
+    { id: 'pen', label: 'Draw', toolId: isDrawActive ? activeTool : lastDrawTool, active: isDrawActive },
     { id: 'eraser', label: 'Eraser', toolId: 'eraser', active: activeTool === 'eraser' },
     { id: 'shapes', label: 'Shapes', toolId: isShapeActive ? activeTool : lastShapeTool, active: isShapeActive },
     { id: 'lines', label: 'Arrows and lines', toolId: isLineActive ? activeTool : lastLineTool, active: isLineActive },
@@ -227,7 +238,7 @@ export function MobileControls({
   return (
     <div ref={rootRef} className="sm:hidden">
       {/* Row above bottom toolbar: style triggers (left) + undo/redo/delete (right) */}
-      <div className="fixed bottom-[68px] inset-x-3 z-30 flex items-center justify-between pointer-events-none">
+      <div className="fixed bottom-[68px] inset-x-3 z-40 flex items-center justify-between pointer-events-none">
         <div className="relative pointer-events-auto">
           {showProperties && (
             <div className="flex items-center gap-1 min-[380px]:gap-1.5">
@@ -278,8 +289,25 @@ export function MobileControls({
           )}
 
           {showProperties && ['stroke', 'background', 'style'].includes(visiblePopover) && (
-            <div className="absolute bottom-full left-0 mb-3 z-40">
-              <div className="relative w-[224px] max-h-[calc(100dvh-165px)] overflow-y-auto bg-white rounded-xl border border-black/8 shadow-[0_6px_24px_rgba(0,0,0,0.12)] p-3.5 text-[#1b1b1f] space-y-3">
+            <div
+              className={`absolute bottom-full left-0 z-40 ${
+                isShapeActive
+                  ? 'mb-[52px]'
+                  : subToolbarTools
+                    ? 'mb-[52px] min-[410px]:mb-3'
+                    : 'mb-3'
+              }`}
+            >
+              <div
+                data-palette-card
+                className={`relative w-[224px] overflow-y-auto panel-scroll bg-white rounded-xl border border-black/8 shadow-[0_6px_24px_rgba(0,0,0,0.12)] p-3.5 text-[#1b1b1f] space-y-3 ${
+                  isShapeActive
+                    ? 'max-h-[calc(100dvh-210px)]'
+                    : subToolbarTools
+                      ? 'max-h-[calc(100dvh-210px)] min-[410px]:max-h-[calc(100dvh-165px)]'
+                      : 'max-h-[calc(100dvh-165px)]'
+                }`}
+              >
                 {visiblePopover === 'stroke' && (
                   <ColorPopover
                     title="Stroke"
@@ -305,6 +333,7 @@ export function MobileControls({
                     isTextMode={isTextMode}
                     isArrowMode={isArrowMode}
                     isLineMode={isLineMode}
+                    isDrawMode={isDrawMode}
                     isIconMode={isIconMode}
                     onUpdateStyle={onUpdateStyle}
                     onLayerAction={onLayerAction}
@@ -312,7 +341,13 @@ export function MobileControls({
                 )}
               </div>
               <div
-                className={`absolute -bottom-1.5 ${pointerLeft} w-3 h-3 rotate-45 bg-white border-r border-b border-black/8`}
+                className={`absolute -bottom-1.5 ${pointerLeft} w-3 h-3 rotate-45 bg-white border-r border-b border-black/8 ${
+                  isShapeActive
+                    ? 'hidden'
+                    : subToolbarTools
+                      ? 'hidden min-[410px]:block'
+                      : ''
+                }`}
               />
             </div>
           )}
@@ -336,7 +371,11 @@ export function MobileControls({
 
       {/* Floating Shape / Connector Sub-toolbar */}
       {subToolbarTools && (
-        <div className="fixed bottom-[108px] min-[410px]:bottom-[66px] left-1/2 -translate-x-1/2 z-30 max-w-[calc(100vw-24px)] overflow-x-auto panel-scroll flex items-center gap-1 bg-white rounded-xl border border-black/8 shadow-[0_2px_10px_rgba(0,0,0,0.09),0_0_1px_rgba(0,0,0,0.06)] p-1">
+        <div
+          className={`fixed left-1/2 -translate-x-1/2 z-30 max-w-[calc(100vw-24px)] overflow-x-auto panel-scroll flex items-center gap-1 bg-white rounded-xl border border-black/8 shadow-[0_2px_10px_rgba(0,0,0,0.09),0_0_1px_rgba(0,0,0,0.06)] p-1 ${
+            isShapeActive ? 'bottom-[108px]' : 'bottom-[108px] min-[410px]:bottom-[66px]'
+          }`}
+        >
           {subToolbarTools.map((tool) => {
             const active = activeTool === tool.id
             return (

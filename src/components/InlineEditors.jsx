@@ -18,6 +18,7 @@ export function InlineEditors({
 }) {
   const activeTextStyle = editingText || styleProps
   const textFontSize = activeTextStyle.fontSize || 20
+  const lineCount = textDraft ? Math.max(1, textDraft.value.split('\n').length) : 1
   const measured = textDraft
     ? measureTextBox(textDraft.value || ' ', activeTextStyle)
     : null
@@ -39,13 +40,13 @@ export function InlineEditors({
               onCommitTextDraft()
             }
           }}
-          placeholder="Type..."
           wrap="off"
           style={{
-            left: `${textDraft.wx * zoom + pan.x}px`,
-            top: `${textDraft.wy * zoom + pan.y}px`,
-            width: `${Math.max(120, measured.width + 18) * zoom}px`,
-            height: `${Math.max(textFontSize * 1.15, measured.height + 2) * zoom}px`,
+            left: `${(textDraft.wx - 4) * zoom + pan.x}px`,
+            top: `${(textDraft.wy - 2) * zoom + pan.y}px`,
+            width: `${Math.max(120, measured.width + 24) * zoom}px`,
+            height: `${(lineCount * textFontSize * 1.3 + 8) * zoom}px`,
+            padding: `${2 * zoom}px ${4 * zoom}px`,
             color: activeTextStyle.strokeColor || '#1e1e1e',
             backgroundColor:
               (editingText
@@ -58,13 +59,13 @@ export function InlineEditors({
             fontStyle:
               activeTextStyle.fontStyle === 'italic' ? 'italic' : 'normal',
             textAlign: activeTextStyle.textAlign || 'left',
-            lineHeight: 1.2,
+            lineHeight: 1.3,
             transform: editingText?.angle
               ? `rotate(${editingText.angle}rad)`
               : undefined,
             transformOrigin: 'center center',
           }}
-          className="absolute z-30 border border-[#5b57d1]/50 rounded px-0.5 py-0 outline-none resize-none overflow-hidden"
+          className="absolute z-30 border border-[#5b57d1]/50 rounded outline-none resize-none overflow-hidden"
         />
       )}
 

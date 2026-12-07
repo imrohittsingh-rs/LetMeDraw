@@ -1,6 +1,7 @@
 import { isShapeType } from '../constants/shapesCatalog'
 import { ShapeGlyph } from './ShapePicker'
-import { BsArrowRight, BsCursor, BsCursorFill } from 'react-icons/bs'
+import { BsArrowRight, BsCursor, BsCursorFill, BsEraser, BsEraserFill } from 'react-icons/bs'
+import { FaHighlighter, FaMarker, FaPen } from 'react-icons/fa'
 import { FaArrowsRotate, FaNoteSticky, FaRegNoteSticky } from 'react-icons/fa6'
 import {
   LuActivity,
@@ -40,8 +41,6 @@ import {
   PiCircleFill,
   PiDiamond,
   PiDiamondFill,
-  PiEraser,
-  PiEraserFill,
   PiHandPalm,
   PiHandPalmFill,
   PiMinus,
@@ -52,7 +51,6 @@ import {
   PiTriangle,
   PiTriangleFill,
 } from 'react-icons/pi'
-import { RiPencilFill, RiPencilLine } from 'react-icons/ri'
 import {
   TbBorderCornerRounded,
   TbBorderCornerSquare,
@@ -104,15 +102,17 @@ export function ToolIcon({ toolId, active = false, size = 17, className }) {
     circle: active ? PiCircleFill : PiCircle,
     arrow: BsArrowRight,
     line: PiMinus,
-    pen: active ? RiPencilFill : RiPencilLine,
+    pen: FaPen,
+    marker: FaMarker,
+    highlighter: FaHighlighter,
     text: active ? PiTextTFill : PiTextT,
     note: active ? FaNoteSticky : FaRegNoteSticky,
-    eraser: active ? PiEraserFill : PiEraser,
+    eraser: active ? BsEraserFill : BsEraser,
   }
   if (!map[toolId] && isShapeType(toolId)) {
     return <ShapeGlyph shapeId={toolId} active={active} size={size} className={className} />
   }
-  const Icon = map[toolId] ?? (active ? RiPencilFill : RiPencilLine)
+  const Icon = map[toolId] ?? FaPen
   return <Icon size={size} className={className} aria-hidden="true" />
 }
 

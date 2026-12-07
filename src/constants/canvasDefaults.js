@@ -1,3 +1,21 @@
+// Freehand drawing tool variants
+export const DRAW_TOOLS = [
+  { id: 'highlighter', label: 'Highlighter' },
+  { id: 'marker', label: 'Marker' },
+  { id: 'pen', label: 'Pen' },
+]
+
+// Set of active freehand drawing tool IDs
+export const DRAW_TOOL_IDS = new Set(DRAW_TOOLS.map((t) => t.id))
+
+// Initial stroke color, weight, and opacity per draw tool
+export const DEFAULT_DRAW_STYLES = {
+  pen: { strokeColor: '#1e1e1e', strokeWidth: 3, opacity: 100 },
+  marker: { strokeColor: '#1e1e1e', strokeWidth: 9, opacity: 100 },
+  highlighter: { strokeColor: '#fde047', strokeWidth: 22, opacity: 45 },
+}
+
+// Primary tools displayed in the desktop top toolbar
 export const TOP_TOOLS = [
   { id: 'hand', label: 'Hand (Pan)', shortcut: 'H', showShortcut: false },
   { id: 'select', label: 'Selection', shortcut: 'V', showShortcut: true },
@@ -68,7 +86,7 @@ export const FONT_FAMILIES = [
   {
     id: 'hand',
     label: 'Hand-drawn',
-    css: '"Segoe Print", "Bradley Hand", "Caveat", cursive',
+    css: '"Shadows Into Light", "Caveat", "Segoe Print", "Bradley Hand", cursive',
   },
   {
     id: 'sans',
@@ -100,6 +118,7 @@ export const TEXT_ALIGNMENTS = [
   { id: 'right', label: 'Right' },
 ]
 
+// Default style properties applied to new elements
 export const DEFAULT_STYLE = {
   strokeColor: '#1e1e1e',
   backgroundColor: '#ffc9c9',

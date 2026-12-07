@@ -2,6 +2,7 @@ import { FONT_FAMILIES } from '../constants/canvasDefaults'
 
 let measureCtx = null
 
+// Lazily creates a shared offscreen 2D context for measuring canvas text
 function getMeasureContext() {
   if (!measureCtx && typeof document !== 'undefined') {
     const canvas = document.createElement('canvas')
@@ -10,6 +11,7 @@ function getMeasureContext() {
   return measureCtx
 }
 
+// Resolves a font family ID to its CSS font stack
 export function getFontFamilyCss(fontFamilyId = 'hand') {
   return (
     FONT_FAMILIES.find((f) => f.id === fontFamilyId)?.css ??
@@ -17,6 +19,7 @@ export function getFontFamilyCss(fontFamilyId = 'hand') {
   )
 }
 
+// Builds a CSS font string for canvas fillText and measurement
 export function buildCanvasFont({
   fontFamily = 'hand',
   fontSize = 20,
@@ -28,6 +31,7 @@ export function buildCanvasFont({
   return `${stylePart} ${weightPart} ${fontSize}px ${getFontFamilyCss(fontFamily)}`
 }
 
+// Measures multiline text bounds and line height for a given text style
 export function measureTextBox(text = '', style = {}) {
   const fontSize = style.fontSize || 20
   const lineHeight = fontSize * 1.2

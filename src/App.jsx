@@ -8,7 +8,9 @@ import { TopMenu } from './components/TopMenu'
 import { TopToolbar } from './components/TopToolbar'
 import { WhiteboardCanvas } from './components/WhiteboardCanvas'
 import {
+  DEFAULT_DRAW_STYLES,
   DEFAULT_STYLE,
+  DRAW_TOOL_IDS,
   MAX_HISTORY_STEPS,
 } from './constants/canvasDefaults'
 import { SHAPE_IDS } from './constants/shapesCatalog'
@@ -37,7 +39,7 @@ const PROPERTY_TOOLS = new Set([
   ...SHAPE_IDS,
   'arrow',
   'line',
-  'pen',
+  ...DRAW_TOOL_IDS,
   'text',
   'note',
 ])
@@ -50,6 +52,7 @@ export function App() {
 
   const [activeTool, setActiveTool] = useState('pen')
   const [defaultStyle, setDefaultStyle] = useState(DEFAULT_STYLE)
+  const [drawStyles, setDrawStyles] = useState(DEFAULT_DRAW_STYLES)
   const [showGrid, setShowGrid] = useState(initialCanvasState.showGrid)
   const [iconPickerOpen, setIconPickerOpen] = useState(false)
   const [shapePickerOpen, setShapePickerOpen] = useState(false)
@@ -117,13 +120,21 @@ export function App() {
     ? selectedElements.every((el) => el.type === 'line')
     : activeTool === 'line'
 
+  const isDrawMode = hasSelection
+    ? selectedElements.every((el) => el.type === 'pen')
+    : DRAW_TOOL_IDS.has(activeTool)
+
   const isIconMode = hasSelection && selectedElements.every((el) => el.isIcon)
 
   // memoize the active style props
   const activeStyleProps = useMemo(() => {
     if (!primarySelected) {
+      const drawOverride = DRAW_TOOL_IDS.has(activeTool)
+        ? drawStyles[activeTool]
+        : null
       return {
         ...defaultStyle,
+        ...drawOverride,
         backgroundColor: isTextMode
           ? defaultStyle.textBackgroundColor
           : defaultStyle.backgroundColor,
@@ -143,7 +154,7 @@ export function App() {
       resolved[key] = primarySelected[key] ?? defaultStyle[key]
     }
     return resolved
-  }, [defaultStyle, isTextMode, primarySelected])
+  }, [activeTool, defaultStyle, drawStyles, isTextMode, primarySelected])
 
   // Save current state to history and clear future history if necessary
   const commitElements = useCallback(
@@ -182,17 +193,31 @@ export function App() {
 
   const handleUpdateStyle = useCallback(
     (patch) => {
-      setDefaultStyle((prev) => {
-        if (isTextMode && 'backgroundColor' in patch) {
-          const { backgroundColor, ...rest } = patch
-          return { ...prev, ...rest, textBackgroundColor: backgroundColor }
-        }
-        if (isIconMode && 'backgroundColor' in patch) {
-          const { backgroundColor: _ignored, ...rest } = patch
-          return { ...prev, ...rest }
-        }
-        return { ...prev, ...patch }
-      })
+      const activeDrawKey =
+        primarySelected?.type === 'pen'
+          ? primarySelected.penType || 'pen'
+          : DRAW_TOOL_IDS.has(activeTool)
+            ? activeTool
+            : null
+      if (activeDrawKey) {
+        setDrawStyles((prev) => ({
+          ...prev,
+          [activeDrawKey]: { ...prev[activeDrawKey], ...patch },
+        }))
+      }
+      if (activeDrawKey !== 'highlighter') {
+        setDefaultStyle((prev) => {
+          if (isTextMode && 'backgroundColor' in patch) {
+            const { backgroundColor, ...rest } = patch
+            return { ...prev, ...rest, textBackgroundColor: backgroundColor }
+          }
+          if (isIconMode && 'backgroundColor' in patch) {
+            const { backgroundColor: _ignored, ...rest } = patch
+            return { ...prev, ...rest }
+          }
+          return { ...prev, ...patch }
+        })
+      }
       if (!hasSelection) return
       const nextElements = elements.map((el) => {
         if (!selectedSet.has(el.id)) return el
@@ -222,7 +247,16 @@ export function App() {
       })
       commitElements(nextElements)
     },
-    [commitElements, elements, hasSelection, isIconMode, isTextMode, selectedSet],
+    [
+      activeTool,
+      commitElements,
+      elements,
+      hasSelection,
+      isIconMode,
+      isTextMode,
+      primarySelected,
+      selectedSet,
+    ],
   )
 
   const handleLayerAction = useCallback(
@@ -498,6 +532,7 @@ export function App() {
           isTextMode={isTextMode}
           isArrowMode={isArrowMode}
           isLineMode={isLineMode}
+          isDrawMode={isDrawMode}
           isIconMode={isIconMode}
           onUpdateStyle={handleUpdateStyle}
           onLayerAction={handleLayerAction}
@@ -544,6 +579,7 @@ export function App() {
         isTextMode={isTextMode}
         isArrowMode={isArrowMode}
         isLineMode={isLineMode}
+        isDrawMode={isDrawMode}
         isIconMode={isIconMode}
         toolLocked={toolLocked}
         styleProps={activeStyleProps}

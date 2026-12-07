@@ -8,6 +8,7 @@ export function PropertiesPanel({
   isTextMode = false,
   isArrowMode = false,
   isLineMode = false,
+  isDrawMode = false,
   isIconMode = false,
   onUpdateStyle,
   onLayerAction,
@@ -49,6 +50,7 @@ export function PropertiesPanel({
         isTextMode={isTextMode}
         isArrowMode={isArrowMode}
         isLineMode={isLineMode}
+        isDrawMode={isDrawMode}
         isIconMode={isIconMode}
         onUpdateStyle={onUpdateStyle}
         onLayerAction={onLayerAction}

@@ -1,3 +1,4 @@
+// Generates normalized [0..1] polygon vertices for star and burst shapes
 function makeStarVertices(points, innerRatio) {
   const raw = []
   for (let i = 0; i < points * 2; i++) {
@@ -523,12 +524,15 @@ export const SHAPES_CATALOG = [
   },
 ]
 
+// Lookup map of shape definitions keyed by shape ID
 export const SHAPES_BY_ID = Object.fromEntries(
   SHAPES_CATALOG.map((shape) => [shape.id, shape]),
 )
 
+// Set of all valid shape type IDs
 export const SHAPE_IDS = new Set(SHAPES_CATALOG.map((shape) => shape.id))
 
+// Returns true when the given tool/element type is a catalog shape
 export function isShapeType(type) {
   return SHAPE_IDS.has(type)
 }

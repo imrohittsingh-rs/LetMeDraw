@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { measureTextBox } from '../utils/textUtils'
 
+// Manages inline text and sticky-note editing drafts and commits them to canvas elements
 export function useInlineDrafts({
   elements,
   styleProps,
@@ -11,27 +12,35 @@ export function useInlineDrafts({
   const textInputRef = useRef(null)
   const noteInputRef = useRef(null)
   const suppressNextPointerDownRef = useRef(false)
+  const committingTextRef = useRef(false)
 
   const [textDraft, setTextDraft] = useState(null)
   const [noteDraft, setNoteDraft] = useState(null)
 
+  const isTextOpen = Boolean(textDraft)
+  const isNoteOpen = Boolean(noteDraft)
+
   useEffect(() => {
-    if (textDraft && textInputRef.current) {
+    if (isTextOpen && textInputRef.current) {
+      committingTextRef.current = false
       textInputRef.current.focus()
     }
-  }, [textDraft])
+  }, [isTextOpen])
 
   useEffect(() => {
-    if (noteDraft && noteInputRef.current) {
+    if (isNoteOpen && noteInputRef.current) {
       noteInputRef.current.focus()
     }
-  }, [noteDraft])
+  }, [isNoteOpen])
 
+  // Saves or removes the active text draft and creates a new text element when non-empty
   const commitTextDraft = () => {
-    if (!textDraft) return
+    if (!textDraft || committingTextRef.current) return
+    committingTextRef.current = true
     suppressNextPointerDownRef.current = true
     setTimeout(() => {
       suppressNextPointerDownRef.current = false
+      committingTextRef.current = false
     }, 0)
 
     const trimmed = textDraft.value.trim()
@@ -73,6 +82,7 @@ export function useInlineDrafts({
     setTextDraft(null)
   }
 
+  // Persists edited sticky note text back onto its element
   const commitNoteDraft = () => {
     if (!noteDraft) return
     const target = elements.find((el) => el.id === noteDraft.id)

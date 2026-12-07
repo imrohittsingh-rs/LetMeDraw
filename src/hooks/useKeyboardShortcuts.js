@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { TOP_TOOLS } from '../constants/canvasDefaults'
 
+// Registers global keyboard shortcuts for zoom, history, selection, and tool switching
 export function useKeyboardShortcuts({
   hasSelection,
   onUndo,

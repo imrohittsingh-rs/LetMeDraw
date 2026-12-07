@@ -1,3 +1,4 @@
+// Encodes an SVG icon snippet into a colored data URL for canvas image rendering
 export function buildIconDataUrl({
   iconBody,
   iconViewBox,

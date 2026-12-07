@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ARROW_TYPES,
   EDGE_STYLES,
@@ -33,6 +34,160 @@ const LAYER_ITEMS = [
   { id: 'forward', label: 'Bring forward', Icon: ArrowUpIcon, align: 'right' },
   { id: 'front', label: 'Bring to front', Icon: BringToFrontIcon, align: 'right' },
 ]
+
+function SliderControl({
+  title,
+  min,
+  max,
+  step = 1,
+  value,
+  onChange,
+  previewMode = null,
+  previewColor = '#1e1e1e',
+  previewOpacity = 100,
+}) {
+  const [draft, setDraft] = useState(null)
+  const [previewPos, setPreviewPos] = useState(null)
+  const [isDragging, setIsDragging] = useState(false)
+  const sectionRef = useRef(null)
+
+  const numeric = Number(value)
+  const clamped = Math.min(max, Math.max(min, Number.isNaN(numeric) ? min : numeric))
+  const percent = max > min ? ((clamped - min) / (max - min)) * 100 : 0
+
+  const showPreview = useCallback(() => {
+    if (!previewMode || !sectionRef.current) return
+    const sectionRect = sectionRef.current.getBoundingClientRect()
+    const cardRect = sectionRef.current
+      .closest('aside, [data-palette-card]')
+      ?.getBoundingClientRect()
+    const rightEdge = cardRect?.right ?? sectionRect.right
+    setPreviewPos({
+      left: Math.min(window.innerWidth - 68, rightEdge + 14),
+      top: sectionRect.top + sectionRect.height / 2,
+    })
+  }, [previewMode])
+
+  const hidePreview = useCallback(() => {
+    setIsDragging(false)
+    setPreviewPos(null)
+  }, [])
+
+  useEffect(() => {
+    if (!isDragging) return
+    window.addEventListener('pointerup', hidePreview)
+    window.addEventListener('pointercancel', hidePreview)
+    return () => {
+      window.removeEventListener('pointerup', hidePreview)
+      window.removeEventListener('pointercancel', hidePreview)
+    }
+  }, [hidePreview, isDragging])
+
+  const commitDraft = () => {
+    if (draft === null) return
+    const parsed = Number(draft)
+    if (!Number.isNaN(parsed) && draft.trim() !== '') {
+      onChange(Math.min(max, Math.max(min, Math.round(parsed))))
+    }
+    setDraft(null)
+  }
+
+  const effectiveOpacity = previewMode === 'opacity' ? clamped : previewOpacity
+
+  return (
+    <section ref={sectionRef}>
+      <p className="text-sm font-normal text-[#1b1b1f] mb-1.5">{title}</p>
+      <div className="flex items-center gap-2.5">
+        <div className="relative flex-1 flex items-center h-5">
+          <div className="relative w-full h-1.5 rounded-full bg-[#e4e5ea] overflow-hidden pointer-events-none">
+            <div
+              className="h-full rounded-full bg-[#7c4dff]"
+              style={{ width: `${percent}%` }}
+            />
+            <span className="absolute right-1 top-1/2 -translate-y-1/2 w-1 h-1 rounded-full bg-[#9ca3af]" />
+          </div>
+          <input
+            type="range"
+            min={min}
+            max={max}
+            step={step}
+            value={clamped}
+            aria-label={title}
+            onPointerDown={() => {
+              setIsDragging(true)
+              showPreview()
+            }}
+            onChange={(e) => {
+              setDraft(null)
+              showPreview()
+              onChange(Number(e.target.value))
+            }}
+            onBlur={hidePreview}
+            className="range-slider absolute inset-0 bg-transparent"
+          />
+        </div>
+        <input
+          type="text"
+          inputMode="numeric"
+          aria-label={`${title} value`}
+          value={draft ?? String(Math.round(clamped))}
+          onFocus={showPreview}
+          onChange={(e) => {
+            const raw = e.target.value
+            setDraft(raw)
+            const parsed = Number(raw)
+            if (!Number.isNaN(parsed) && raw.trim() !== '') {
+              onChange(Math.min(max, Math.max(min, Math.round(parsed))))
+            }
+          }}
+          onBlur={() => {
+            commitDraft()
+            hidePreview()
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              commitDraft()
+              e.currentTarget.blur()
+            } else if (e.key === 'Escape') {
+              setDraft(null)
+              e.currentTarget.blur()
+            }
+          }}
+          className="w-10 h-8 rounded-lg border border-black/12 bg-white text-center text-xs font-medium tabular-nums text-[#1b1b1f] outline-none focus:border-[#7c4dff]"
+        />
+      </div>
+
+      {previewPos && previewMode && (
+        <div
+          aria-hidden="true"
+          style={{ left: `${previewPos.left}px`, top: `${previewPos.top}px` }}
+          className="fixed z-50 -translate-y-1/2 pointer-events-none w-10 h-10 flex items-center justify-center"
+        >
+          {previewMode === 'weight' ? (
+            <span
+              style={{
+                width: `${clamped}px`,
+                height: `${clamped}px`,
+                backgroundColor: previewColor,
+                opacity: Math.max(0.15, effectiveOpacity / 100),
+              }}
+              className="rounded-full"
+            />
+          ) : (
+            <span
+              style={{
+                backgroundColor: previewColor,
+                opacity: clamped / 100,
+                boxShadow: 'inset 0 0 0 1px rgba(0, 0, 0, 0.08)',
+              }}
+              className="w-10 h-10 rounded-full"
+            />
+          )}
+        </div>
+      )}
+    </section>
+  )
+}
 
 function OptionGroup({ title, items, current, getValue, getTooltip, onSelect, renderContent }) {
   return (
@@ -71,11 +226,13 @@ export function StyleOptions({
   isTextMode = false,
   isArrowMode = false,
   isLineMode = false,
+  isDrawMode = false,
   isIconMode = false,
   onUpdateStyle,
   onLayerAction,
 }) {
   const {
+    strokeColor = '#1e1e1e',
     fillStyle,
     arrowType = 'sharp',
     strokeWidth,
@@ -180,7 +337,7 @@ export function StyleOptions({
               onSelect={(val) => onUpdateStyle({ arrowType: val })}
               renderContent={(item) => <ArrowTypeIcon typeId={item.id} size={16} />}
             />
-          ) : !isLineMode ? (
+          ) : !(isLineMode || isDrawMode) ? (
             <OptionGroup
               title="Fill"
               items={FILL_STYLES}
@@ -191,67 +348,74 @@ export function StyleOptions({
             />
           ) : null}
 
-          <OptionGroup
-            title="Stroke width"
-            items={STROKE_WIDTHS}
-            current={strokeWidth}
-            getValue={(item) => item.value}
-            getTooltip={(item) => `${item.label} (${item.value}px)`}
-            onSelect={(val) => onUpdateStyle({ strokeWidth: val })}
-            renderContent={(item) => <StrokeWidthIcon widthId={item.id} size={16} />}
-          />
+          {isDrawMode ? (
+            <SliderControl
+              title="Weight"
+              min={1}
+              max={40}
+              value={strokeWidth}
+              previewMode="weight"
+              previewColor={strokeColor}
+              previewOpacity={opacity}
+              onChange={(val) => onUpdateStyle({ strokeWidth: val })}
+            />
+          ) : (
+            <OptionGroup
+              title="Stroke width"
+              items={STROKE_WIDTHS}
+              current={strokeWidth}
+              getValue={(item) => item.value}
+              getTooltip={(item) => `${item.label} (${item.value}px)`}
+              onSelect={(val) => onUpdateStyle({ strokeWidth: val })}
+              renderContent={(item) => <StrokeWidthIcon widthId={item.id} size={16} />}
+            />
+          )}
 
-          <OptionGroup
-            title="Stroke style"
-            items={STROKE_STYLES}
-            current={strokeStyle}
-            getValue={(item) => item.id}
-            onSelect={(val) => onUpdateStyle({ strokeStyle: val })}
-            renderContent={(item) => <StrokeStyleIcon styleId={item.id} size={16} />}
-          />
+          {!isDrawMode && (
+            <>
+              <OptionGroup
+                title="Stroke style"
+                items={STROKE_STYLES}
+                current={strokeStyle}
+                getValue={(item) => item.id}
+                onSelect={(val) => onUpdateStyle({ strokeStyle: val })}
+                renderContent={(item) => <StrokeStyleIcon styleId={item.id} size={16} />}
+              />
 
-          <OptionGroup
-            title="Sloppiness"
-            items={SLOPPINESS_LEVELS}
-            current={sloppiness}
-            getValue={(item) => item.id}
-            onSelect={(val) => onUpdateStyle({ sloppiness: val })}
-            renderContent={(item) => <SloppinessIcon level={item.id} size={16} />}
-          />
+              <OptionGroup
+                title="Sloppiness"
+                items={SLOPPINESS_LEVELS}
+                current={sloppiness}
+                getValue={(item) => item.id}
+                onSelect={(val) => onUpdateStyle({ sloppiness: val })}
+                renderContent={(item) => <SloppinessIcon level={item.id} size={16} />}
+              />
 
-          <OptionGroup
-            title="Edges"
-            items={EDGE_STYLES}
-            current={edges}
-            getValue={(item) => item.id}
-            onSelect={(val) => onUpdateStyle({ edges: val })}
-            renderContent={(item) => <EdgesIcon edgeId={item.id} size={16} />}
-          />
+              {!(isLineMode || isArrowMode) && (
+                <OptionGroup
+                  title="Edges"
+                  items={EDGE_STYLES}
+                  current={edges}
+                  getValue={(item) => item.id}
+                  onSelect={(val) => onUpdateStyle({ edges: val })}
+                  renderContent={(item) => <EdgesIcon edgeId={item.id} size={16} />}
+                />
+              )}
+            </>
+          )}
         </>
       ) : null}
 
       {/* Opacity */}
-      <section>
-        <p className="text-sm font-normal text-[#1b1b1f] mb-2">Opacity</p>
-        <div className="relative flex items-center h-4">
-          <div className="w-full h-1 rounded-full bg-[#ececf4] overflow-hidden pointer-events-none">
-            <div className="h-full bg-[#a8a5f3]" style={{ width: `${opacity}%` }} />
-          </div>
-          <input
-            type="range"
-            min="0"
-            max="100"
-            value={opacity}
-            aria-label="Opacity"
-            onChange={(e) => onUpdateStyle({ opacity: Number(e.target.value) })}
-            className="opacity-slider absolute inset-0 bg-transparent"
-          />
-        </div>
-        <div className="flex items-center justify-between text-sm text-[#495057] mt-1 tabular-nums">
-          <span>0</span>
-          <span>100</span>
-        </div>
-      </section>
+      <SliderControl
+        title="Opacity"
+        min={0}
+        max={100}
+        value={opacity}
+        previewMode="opacity"
+        previewColor={strokeColor}
+        onChange={(val) => onUpdateStyle({ opacity: val })}
+      />
 
       {/* Layers */}
       <section>

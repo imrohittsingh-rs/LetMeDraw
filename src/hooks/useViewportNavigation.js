@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 
+// Handles Spacebar panning, wheel zoom/pan, and screen-to-world coordinate conversion
 export function useViewportNavigation({
   canvasRef,
   pan,
@@ -69,6 +70,7 @@ export function useViewportNavigation({
     return () => window.removeEventListener('wheel', handleWheel)
   }, [canvasRef, onPanChange, onZoomChange, pan.x, pan.y, zoom])
 
+  // Converts viewport client coordinates into world canvas coordinates and local screen offsets
   const screenToWorld = (clientX, clientY) => {
     const rect = canvasRef.current.getBoundingClientRect()
     return {

@@ -1,4 +1,8 @@
 import { useEffect, useId, useImperativeHandle, useRef, useState } from 'react'
+import { BsEraserFill } from 'react-icons/bs'
+import { FaPen } from 'react-icons/fa'
+import { LuMousePointerClick } from 'react-icons/lu'
+import { DRAW_TOOL_IDS } from '../constants/canvasDefaults'
 import { useCanvasInteractions } from '../hooks/useCanvasInteractions'
 import {
   renderElement,
@@ -15,6 +19,9 @@ import {
 import { RotateIcon } from './CanvasIcons'
 import { InlineEditors } from './InlineEditors'
 import { ShapeActionsOverlay } from './ShapeActionsOverlay'
+
+const CURSOR_ICON_FILTER =
+  'drop-shadow(0 0 1.5px rgba(255, 255, 255, 0.95)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.22))'
 
 export function WhiteboardCanvas({
   ref,
@@ -53,6 +60,8 @@ export function WhiteboardCanvas({
     hoverCursor,
     laserSegments,
     laserTip,
+    penTip,
+    eraserTip,
     rotationFeedback,
     setTextDraft,
     setNoteDraft,
@@ -185,6 +194,15 @@ export function WhiteboardCanvas({
     [],
   )
 
+  const canShowToolCursor =
+    !spacePressed && !isPanning && !textDraft && !noteDraft
+  const showPenCursor =
+    canShowToolCursor && DRAW_TOOL_IDS.has(activeTool) && Boolean(penTip)
+  const showLaserCursor =
+    canShowToolCursor && activeTool === 'laser' && Boolean(laserTip)
+  const showEraserCursor =
+    canShowToolCursor && activeTool === 'eraser' && Boolean(eraserTip)
+
   const cursorClass = isPanning
     ? 'cursor-grabbing'
     : activeTool === 'hand' || spacePressed
@@ -193,11 +211,13 @@ export function WhiteboardCanvas({
         ? ''
         : activeTool === 'text'
           ? 'cursor-text'
-          : activeTool === 'pen'
-            ? 'cursor-pen'
-            : activeTool === 'laser'
-              ? 'cursor-laser'
-              : 'cursor-crosshair'
+          : showPenCursor || showLaserCursor || showEraserCursor
+            ? 'cursor-none'
+            : DRAW_TOOL_IDS.has(activeTool)
+              ? 'cursor-pen'
+              : activeTool === 'laser' || activeTool === 'eraser'
+                ? 'cursor-none'
+                : 'cursor-crosshair'
 
   const selectCursorStyle =
     !isPanning && activeTool === 'select' && !spacePressed
@@ -290,7 +310,7 @@ export function WhiteboardCanvas({
         className={`relative block w-full h-full touch-none ${cursorClass}`}
       />
 
-      {(laserSegments.length > 0 || (activeTool === 'laser' && laserTip)) && (
+      {laserSegments.length > 0 && (
         <svg
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 w-full h-full z-20"
@@ -305,15 +325,77 @@ export function WhiteboardCanvas({
               />
             ))}
           </g>
-          {activeTool === 'laser' && laserTip && (
-            <circle
-              cx={laserTip.x * zoom + pan.x}
-              cy={laserTip.y * zoom + pan.y}
-              r={3.5}
-              className="laser-dot"
-            />
-          )}
         </svg>
+      )}
+
+      {showLaserCursor && (
+        <div
+          aria-hidden="true"
+          style={{
+            left: `${laserTip.x * zoom + pan.x}px`,
+            top: `${laserTip.y * zoom + pan.y}px`,
+          }}
+          className="pointer-events-none absolute z-20"
+        >
+          <LuMousePointerClick
+            size={22}
+            style={{
+              transform: 'translate(-37.5%, -37.5%)',
+              filter: CURSOR_ICON_FILTER,
+            }}
+            className="block text-[#1b1b1f]"
+          />
+        </div>
+      )}
+
+      {showEraserCursor && (
+        <div
+          aria-hidden="true"
+          style={{
+            left: `${eraserTip.x * zoom + pan.x}px`,
+            top: `${eraserTip.y * zoom + pan.y}px`,
+          }}
+          className="pointer-events-none absolute z-20"
+        >
+          <BsEraserFill
+            size={19}
+            style={{
+              transform: 'translate(-25%, -82%)',
+              filter: CURSOR_ICON_FILTER,
+            }}
+            className="block text-[#1b1b1f]"
+          />
+        </div>
+      )}
+
+      {showPenCursor && (
+        <div
+          aria-hidden="true"
+          style={{
+            left: `${penTip.x * zoom + pan.x}px`,
+            top: `${penTip.y * zoom + pan.y}px`,
+          }}
+          className="pointer-events-none absolute z-20"
+        >
+          <span
+            style={{
+              width: `${Math.max(4, (styleProps.strokeWidth || 3) * zoom)}px`,
+              height: `${Math.max(4, (styleProps.strokeWidth || 3) * zoom)}px`,
+              transform: 'translate(-50%, -50%)',
+              boxShadow:
+                '0 1px 5px rgba(0, 0, 0, 0.14), 0 0 2px rgba(0, 0, 0, 0.06)',
+            }}
+            className="absolute left-0 top-0 rounded-full bg-transparent border border-white/90"
+          />
+          <FaPen
+            size={17}
+            style={{
+              transform: 'translate(0, -100%)',
+              filter: CURSOR_ICON_FILTER,
+            }}
+            className="block text-[#1b1b1f]"
+          />
+        </div>
       )}
 
       {rotateHandlePos && (

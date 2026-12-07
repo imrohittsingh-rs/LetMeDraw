@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { DRAW_TOOL_IDS } from '../constants/canvasDefaults'
 import {
   adjustArrowHandleTo,
   createShapeDraft,
@@ -39,6 +40,7 @@ const HANDLE_BASE_DEG = {
 
 const CURSOR_STEPS = ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize']
 
+// Maps a resize or arrow handle plus element rotation to the matching CSS resize cursor
 function getHandleCursor(handle, angle = 0, el = null) {
   if (handle === 'rotate' || handle === 'arrow-start' || handle === 'arrow-end') {
     return 'grab'
@@ -59,6 +61,7 @@ function getHandleCursor(handle, angle = 0, el = null) {
   return CURSOR_STEPS[Math.round(deg / 45) % 4]
 }
 
+// Removes the topmost element hit at world point (wx, wy), or returns null if none
 function eraseElementAt(list, wx, wy) {
   const hitIndex = [...list].reverse().findIndex((el) => hitTestElement(el, wx, wy))
   if (hitIndex === -1) return null
@@ -66,6 +69,7 @@ function eraseElementAt(list, wx, wy) {
   return list.filter((_, idx) => idx !== targetIndex)
 }
 
+// Orchestrates canvas pointer interactions: pan, draw, select, marquee, move, resize, rotate, erase, laser
 export function useCanvasInteractions({
   canvasRef,
   elements,
@@ -89,6 +93,8 @@ export function useCanvasInteractions({
   const [hoverCursor, setHoverCursor] = useState(null)
   const [laserSegments, setLaserSegments] = useState([])
   const [laserTip, setLaserTip] = useState(null)
+  const [penTip, setPenTip] = useState(null)
+  const [eraserTip, setEraserTip] = useState(null)
   const [rotationFeedback, setRotationFeedback] = useState(null)
 
   const selectedSet = new Set(selectedIds)
@@ -137,6 +143,7 @@ export function useCanvasInteractions({
     onZoomChange,
   })
 
+  // Starts panning, laser, text, erasing, selection/marquee, handle drag, or shape drawing
   const handlePointerDown = (event) => {
     if (suppressNextPointerDownRef.current) {
       suppressNextPointerDownRef.current = false
@@ -191,6 +198,9 @@ export function useCanvasInteractions({
 
     if (activeTool === 'eraser') {
       canvas.setPointerCapture(event.pointerId)
+      if (event.pointerType !== 'touch') {
+        setEraserTip({ x: wx, y: wy })
+      }
       const next = eraseElementAt(elements, wx, wy)
       if (next) onChangeElements(next)
       interactionRef.current = {
@@ -396,41 +406,51 @@ export function useCanvasInteractions({
 
     canvas.setPointerCapture(event.pointerId)
     onSelectElements([])
+    if (DRAW_TOOL_IDS.has(activeTool) && event.pointerType !== 'touch') {
+      setPenTip({ x: wx, y: wy })
+    }
     const draft = createShapeDraft(activeTool, wx, wy, styleProps)
     setDraftElement(draft)
     interactionRef.current = { mode: 'draw', startX: wx, startY: wy, draft }
   }
 
+  // Updates hover cursors, tool tip overlays, or the active drag interaction
   const handlePointerMove = (event) => {
     const interaction = interactionRef.current
     if (!interaction) {
-      if (activeTool === 'laser' && !spacePressed && canvasRef.current) {
+      if (!spacePressed && canvasRef.current) {
         const { x: wx, y: wy } = screenToWorld(event.clientX, event.clientY)
-        setLaserTip({ x: wx, y: wy })
-      } else if (activeTool === 'select' && !spacePressed && canvasRef.current) {
-        const { x: wx, y: wy } = screenToWorld(event.clientX, event.clientY)
-        let nextCursor = null
-        if (selectedElements.length === 1) {
-          const currentSelected = selectedElements[0]
-          const handle = hitTestResizeHandle(currentSelected, wx, wy, zoom)
-          nextCursor = handle
-            ? getHandleCursor(handle, currentSelected.angle, currentSelected)
-            : elements.some((el) => hitTestElement(el, wx, wy))
-              ? 'move'
-              : null
-        } else if (selectedElements.length > 1 && activeGroupBox) {
-          const { bounds: groupBounds, angle: groupAngle } = activeGroupBox
-          const handle = hitTestGroupResizeHandle(groupBounds, wx, wy, zoom, groupAngle)
-          nextCursor = handle
-            ? getHandleCursor(handle, groupAngle)
-            : elements.some((el) => hitTestElement(el, wx, wy)) ||
-                isPointInSelectionBounds(groupBounds, wx, wy, zoom, groupAngle)
-              ? 'move'
-              : null
-        } else if (elements.some((el) => hitTestElement(el, wx, wy))) {
-          nextCursor = 'move'
+        const isNonTouch = event.pointerType !== 'touch'
+        if (activeTool === 'laser' && isNonTouch) {
+          setLaserTip({ x: wx, y: wy })
+        } else if (activeTool === 'eraser' && isNonTouch) {
+          setEraserTip({ x: wx, y: wy })
+        } else if (DRAW_TOOL_IDS.has(activeTool) && isNonTouch) {
+          setPenTip({ x: wx, y: wy })
+        } else if (activeTool === 'select') {
+          let nextCursor = null
+          if (selectedElements.length === 1) {
+            const currentSelected = selectedElements[0]
+            const handle = hitTestResizeHandle(currentSelected, wx, wy, zoom)
+            nextCursor = handle
+              ? getHandleCursor(handle, currentSelected.angle, currentSelected)
+              : elements.some((el) => hitTestElement(el, wx, wy))
+                ? 'move'
+                : null
+          } else if (selectedElements.length > 1 && activeGroupBox) {
+            const { bounds: groupBounds, angle: groupAngle } = activeGroupBox
+            const handle = hitTestGroupResizeHandle(groupBounds, wx, wy, zoom, groupAngle)
+            nextCursor = handle
+              ? getHandleCursor(handle, groupAngle)
+              : elements.some((el) => hitTestElement(el, wx, wy)) ||
+                  isPointInSelectionBounds(groupBounds, wx, wy, zoom, groupAngle)
+                ? 'move'
+                : null
+          } else if (elements.some((el) => hitTestElement(el, wx, wy))) {
+            nextCursor = 'move'
+          }
+          setHoverCursor((prev) => (prev === nextCursor ? prev : nextCursor))
         }
-        setHoverCursor((prev) => (prev === nextCursor ? prev : nextCursor))
       } else if (hoverCursor !== null) {
         setHoverCursor(null)
       }
@@ -480,6 +500,9 @@ export function useCanvasInteractions({
     }
 
     if (interaction.mode === 'erase') {
+      if (event.pointerType !== 'touch') {
+        setEraserTip({ x: wx, y: wy })
+      }
       const next = eraseElementAt(interaction.working, wx, wy)
       if (next) {
         interaction.working = next
@@ -618,6 +641,9 @@ export function useCanvasInteractions({
     }
 
     if (interaction.mode === 'draw') {
+      if (DRAW_TOOL_IDS.has(activeTool) && event.pointerType !== 'touch') {
+        setPenTip({ x: wx, y: wy })
+      }
       const updated = updateDrawDraft(
         interaction.draft,
         interaction.startX,
@@ -631,6 +657,7 @@ export function useCanvasInteractions({
     }
   }
 
+  // Finalizes the active interaction and commits element changes to history
   const handlePointerUp = (event) => {
     const interaction = interactionRef.current
     if (!interaction) return
@@ -643,6 +670,7 @@ export function useCanvasInteractions({
 
     if (interaction.mode === 'pan') return setIsPanning(false)
     if (interaction.mode === 'laser') {
+      if (event.pointerType === 'touch') setLaserTip(null)
       if (interaction.pts.length >= 2) {
         const last = interaction.pts[interaction.pts.length - 1]
         const d = `M ${interaction.lastMid.x} ${interaction.lastMid.y} L ${last.x} ${last.y}`
@@ -654,6 +682,7 @@ export function useCanvasInteractions({
       return
     }
     if (interaction.mode === 'erase') {
+      if (event.pointerType === 'touch') setEraserTip(null)
       if (interaction.erased) onCommitElements(interaction.working)
       return
     }
@@ -694,6 +723,7 @@ export function useCanvasInteractions({
     }
 
     if (interaction.mode === 'draw') {
+      if (event.pointerType === 'touch') setPenTip(null)
       const finished = interaction.draft
       setDraftElement(null)
 
@@ -716,7 +746,16 @@ export function useCanvasInteractions({
     }
   }
 
+  // Opens inline text or sticky-note editing on double-click (disabled for pen and utility tools)
   const handleDoubleClick = (event) => {
+    if (
+      DRAW_TOOL_IDS.has(activeTool) ||
+      activeTool === 'eraser' ||
+      activeTool === 'laser' ||
+      activeTool === 'hand'
+    ) {
+      return
+    }
     const { x: wx, y: wy } = screenToWorld(event.clientX, event.clientY)
     const hit = [...elements]
       .reverse()
@@ -738,8 +777,11 @@ export function useCanvasInteractions({
     setTextDraft({ wx, wy, value: '' })
   }
 
+  // Clears floating tool tip overlays when the pointer leaves the canvas
   const handlePointerLeave = () => {
     if (activeTool === 'laser') setLaserTip(null)
+    setPenTip(null)
+    setEraserTip(null)
   }
 
   return {
@@ -755,6 +797,8 @@ export function useCanvasInteractions({
     hoverCursor,
     laserSegments,
     laserTip,
+    penTip,
+    eraserTip,
     rotationFeedback,
     setTextDraft,
     setNoteDraft,

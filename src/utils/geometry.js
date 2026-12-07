@@ -1,3 +1,4 @@
+// Normalizes a rectangle so width and height are non-negative
 export function normalizeRect(x, y, width, height) {
   return {
     x: width < 0 ? x + width : x,
@@ -7,6 +8,7 @@ export function normalizeRect(x, y, width, height) {
   }
 }
 
+// Finds the interior 1D extremum of a quadratic Bezier curve if 0 < t < 1
 function quadBezierExtrema(p0, cp, p2) {
   const denom = p0 - 2 * cp + p2
   if (Math.abs(denom) < 1e-6) return []
@@ -16,6 +18,7 @@ function quadBezierExtrema(p0, cp, p2) {
   return [mt * mt * p0 + 2 * mt * t * cp + t * t * p2]
 }
 
+// Computes a minimal bounding rectangle enclosing the given coordinate arrays
 function boundsFromCoords(xs, ys) {
   let minX = Infinity
   let minY = Infinity
@@ -37,6 +40,7 @@ function boundsFromCoords(xs, ys) {
   }
 }
 
+// Returns the midpoint bend coordinate for a sharp arrow
 export function getSharpArrowBendPoint(el) {
   const mx = el.x + el.width / 2
   const my = el.y + el.height / 2
@@ -46,6 +50,7 @@ export function getSharpArrowBendPoint(el) {
   }
 }
 
+// Returns the unrotated local bounding box of an element
 export function getElementBounds(el) {
   if (el.type === 'pen' && el.points?.length) {
     return boundsFromCoords(
@@ -85,6 +90,7 @@ export function getElementBounds(el) {
   return normalizeRect(el.x, el.y, el.width, el.height)
 }
 
+// Returns the world-space axis-aligned bounding box accounting for rotation
 export function getElementAABB(el) {
   const bounds = getElementBounds(el)
   if (!el.angle) return bounds
@@ -102,6 +108,7 @@ export function getElementAABB(el) {
   )
 }
 
+// Computes the combined selection bounds for one or more elements
 export function getSelectionBounds(elements) {
   if (!elements || elements.length === 0) return null
   if (elements.length === 1) return getElementBounds(elements[0])
@@ -124,6 +131,7 @@ export function getSelectionBounds(elements) {
   }
 }
 
+// Returns true if two axis-aligned rectangles overlap
 function rectsOverlap(a, b) {
   return (
     a.x <= b.x + b.width &&
@@ -133,6 +141,7 @@ function rectsOverlap(a, b) {
   )
 }
 
+// Returns true if point (px, py) lies inside rect
 function pointInRect(px, py, rect) {
   return (
     px >= rect.x &&
@@ -142,6 +151,7 @@ function pointInRect(px, py, rect) {
   )
 }
 
+// Returns true if line segments AB and CD intersect
 function segmentsIntersect(ax, ay, bx, by, cx, cy, dx, dy) {
   const ccw = (p1x, p1y, p2x, p2y, p3x, p3y) =>
     (p3y - p1y) * (p2x - p1x) > (p2y - p1y) * (p3x - p1x)
@@ -151,6 +161,7 @@ function segmentsIntersect(ax, ay, bx, by, cx, cy, dx, dy) {
   )
 }
 
+// Returns true if a line segment touches or crosses rect
 function segmentIntersectsRect(x1, y1, x2, y2, rect) {
   if (pointInRect(x1, y1, rect) || pointInRect(x2, y2, rect)) return true
   const rx1 = rect.x
@@ -165,6 +176,7 @@ function segmentIntersectsRect(x1, y1, x2, y2, rect) {
   )
 }
 
+// Checks whether a polyline (transformed by element angle) intersects rect
 function polylineIntersectsRect(pts, rect, el) {
   const { cx, cy } = el.angle ? getElementCenter(el) : { cx: 0, cy: 0 }
   const worldPts = el.angle
@@ -189,6 +201,7 @@ function polylineIntersectsRect(pts, rect, el) {
   return false
 }
 
+// Checks whether a rotated rectangular bounds intersects an axis-aligned rect
 function rotatedBoxIntersectsRect(bounds, angle, rect) {
   const cx = bounds.x + bounds.width / 2
   const cy = bounds.y + bounds.height / 2
@@ -209,6 +222,7 @@ function rotatedBoxIntersectsRect(bounds, angle, rect) {
   return pointInRect(localCorner.x, localCorner.y, bounds)
 }
 
+// Tests whether an element intersects the marquee selection rectangle
 export function elementIntersectsRect(el, rect) {
   if (!rect) return false
   const aabb = getElementAABB(el)
@@ -263,6 +277,7 @@ export function elementIntersectsRect(el, rect) {
   return true
 }
 
+// Computes shortest distance from point (px, py) to segment (x1,y1)-(x2,y2)
 function pointToSegmentDist(px, py, x1, y1, x2, y2) {
   const dx = x2 - x1
   const dy = y2 - y1
@@ -272,6 +287,7 @@ function pointToSegmentDist(px, py, x1, y1, x2, y2) {
   return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy))
 }
 
+// Rotates point (px, py) around center (cx, cy) by angle in radians
 export function rotatePoint(px, py, cx, cy, angle) {
   if (!angle) return { x: px, y: py }
   const cos = Math.cos(angle)
@@ -284,6 +300,7 @@ export function rotatePoint(px, py, cx, cy, angle) {
   }
 }
 
+// Returns the center coordinates and bounds of an element
 export function getElementCenter(el) {
   const bounds = getElementBounds(el)
   return {
@@ -293,6 +310,7 @@ export function getElementCenter(el) {
   }
 }
 
+// Converts a world point into an element's unrotated local space
 export function toLocalPoint(el, wx, wy) {
   if (!el?.angle) return { x: wx, y: wy }
   const { cx, cy } = getElementCenter(el)
@@ -301,6 +319,7 @@ export function toLocalPoint(el, wx, wy) {
 
 export const ROTATE_HANDLE_OFFSET = 22
 
+// Hit-tests rotate, corner, and edge handles around a local selection box
 function hitTestBoxHandles(bounds, lx, ly, zoom = 1, includeResize = true) {
   const invZoom = 1 / Math.max(0.25, zoom)
   const pad = 6 * invZoom
@@ -343,6 +362,7 @@ function hitTestBoxHandles(bounds, lx, ly, zoom = 1, includeResize = true) {
   return null
 }
 
+// Hit-tests resize and rotate handles on a potentially rotated group selection box
 export function hitTestGroupResizeHandle(bounds, wx, wy, zoom = 1, angle = 0) {
   if (!bounds) return null
   let lx = wx
@@ -357,6 +377,7 @@ export function hitTestGroupResizeHandle(bounds, wx, wy, zoom = 1, angle = 0) {
   return hitTestBoxHandles(bounds, lx, ly, zoom, true)
 }
 
+// Returns true if world point (wx, wy) falls inside the padded selection box
 export function isPointInSelectionBounds(bounds, wx, wy, zoom = 1, angle = 0) {
   if (!bounds) return false
   let lx = wx
@@ -377,6 +398,7 @@ export function isPointInSelectionBounds(bounds, wx, wy, zoom = 1, angle = 0) {
   )
 }
 
+// Hit-tests arrow, rotate, corner, and edge handles for a single element
 export function hitTestResizeHandle(el, wx, wy, zoom = 1) {
   if (!el) return null
   const invZoom = 1 / Math.max(0.25, zoom)
@@ -397,6 +419,7 @@ export function hitTestResizeHandle(el, wx, wy, zoom = 1) {
   return hitTestBoxHandles(bounds, local.x, local.y, zoom, el.type !== 'pen')
 }
 
+// Computes the quadratic Bezier control point for a curved arrow
 export function getCurvedArrowControl(elOrX1, y1, x2, y2) {
   let x1 = elOrX1
   let curveOffset = null
@@ -425,12 +448,14 @@ export function getCurvedArrowControl(elOrX1, y1, x2, y2) {
   }
 }
 
+// Returns true when an elbow arrow routes horizontally first
 export function isElbowHorizontal(el) {
   if (!el) return true
   if (el.elbowAxis) return el.elbowAxis === 'h'
   return Math.abs(el.width) >= Math.abs(el.height)
 }
 
+// Returns interactive endpoint and midpoint handle positions for an arrow
 export function getArrowHandles(el) {
   if (!el || el.type !== 'arrow') return []
   const x1 = el.x
@@ -471,6 +496,7 @@ export function getArrowHandles(el) {
   ]
 }
 
+// Computes the 4 orthogonal polyline vertices for an elbow arrow
 export function getElbowArrowPoints(elOrX1, y1, x2, y2) {
   let x1 = elOrX1
   let elbowOffset = 0
@@ -503,8 +529,16 @@ export function getElbowArrowPoints(elOrX1, y1, x2, y2) {
   ]
 }
 
+// Returns the rendered pixel stroke width of a freehand pen element
+export function getPenStrokeWidth(el) {
+  return el.strokeWidth || 3
+}
+
+// Tests whether world point (wx, wy) hits an element within stroke/bounds tolerance
 export function hitTestElement(el, wx, wy) {
-  const tolerance = Math.max(8, (el.strokeWidth || 3) + 5)
+  const effectiveStroke =
+    el.type === 'pen' ? getPenStrokeWidth(el) / 2 : el.strokeWidth || 3
+  const tolerance = Math.max(8, effectiveStroke + 5)
   const local = toLocalPoint(el, wx, wy)
 
   if (el.type === 'line' || el.type === 'arrow') {

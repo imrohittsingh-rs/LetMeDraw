@@ -1,4 +1,8 @@
-import { MIN_NOTE_HEIGHT, MIN_NOTE_WIDTH } from '../constants/canvasDefaults'
+import {
+  DRAW_TOOL_IDS,
+  MIN_NOTE_HEIGHT,
+  MIN_NOTE_WIDTH,
+} from '../constants/canvasDefaults'
 import { isShapeType } from '../constants/shapesCatalog'
 import {
   getElementBounds,
@@ -25,10 +29,12 @@ const MONTHS = [
   'Dec',
 ]
 
+// Formats a date as "D Mon" for sticky-note footer labels
 function formatShortDate(date = new Date()) {
   return `${date.getDate()} ${MONTHS[date.getMonth()]}`
 }
 
+// Creates a new draft element for the active tool at world point (wx, wy)
 export function createShapeDraft(tool, wx, wy, styleProps) {
   const base = {
     id: crypto.randomUUID(),
@@ -52,13 +58,19 @@ export function createShapeDraft(tool, wx, wy, styleProps) {
     }
   }
 
-  if (tool === 'pen') {
-    return { ...base, points: [{ x: wx, y: wy }] }
+  if (DRAW_TOOL_IDS.has(tool)) {
+    return {
+      ...base,
+      type: 'pen',
+      penType: tool,
+      points: [{ x: wx, y: wy }],
+    }
   }
 
   return base
 }
 
+// Translates an element (or freehand pen points) by (dx, dy)
 export function moveElementBy(orig, dx, dy) {
   if (orig.type === 'pen' && orig.points) {
     return {
@@ -69,10 +81,49 @@ export function moveElementBy(orig, dx, dy) {
   return { ...orig, x: orig.x + dx, y: orig.y + dy }
 }
 
+// Scales an {x, y} offset vector by (sx, sy)
 function scaleOffset(offset, sx, sy) {
   return offset ? { x: offset.x * sx, y: offset.y * sy } : offset
 }
 
+// Clamps and resizes a rectangular bounds using handle flags and min size
+function resizeBoxBounds(bounds, handle, point, minWidth, minHeight) {
+  let { x, y, width, height } = bounds
+  if (handle.includes('e')) width = Math.max(minWidth, point.x - x)
+  if (handle.includes('s')) height = Math.max(minHeight, point.y - y)
+  if (handle.includes('w')) {
+    const right = x + width
+    x = Math.min(point.x, right - minWidth)
+    width = right - x
+  }
+  if (handle.includes('n')) {
+    const bottom = y + height
+    y = Math.min(point.y, bottom - minHeight)
+    height = bottom - y
+  }
+  return { x, y, width, height }
+}
+
+// Updates line/arrow endpoints and scales any bend, curve, or elbow offsets
+function scaleLineArrow(el, x1, y1, x2, y2, sx, sy) {
+  return {
+    ...el,
+    x: x1,
+    y: y1,
+    width: x2 - x1,
+    height: y2 - y1,
+    bendOffset: el.type === 'arrow' ? scaleOffset(el.bendOffset, sx, sy) : el.bendOffset,
+    curveOffset: el.type === 'arrow' ? scaleOffset(el.curveOffset, sx, sy) : el.curveOffset,
+    elbowOffset:
+      el.type === 'arrow' && el.elbowOffset
+        ? isElbowHorizontal(el)
+          ? el.elbowOffset * sx
+          : el.elbowOffset * sy
+        : el.elbowOffset,
+  }
+}
+
+// Updates arrow endpoints, bend point, curve control, or elbow segment from handle drag
 export function adjustArrowHandleTo(initialEl, handle, wx, wy) {
   const local = toLocalPoint(initialEl, wx, wy)
 
@@ -186,6 +237,7 @@ export function adjustArrowHandleTo(initialEl, handle, wx, wy) {
   }
 }
 
+// Computes the next rotation angle (snapped to 15deg when Shift is held)
 export function rotateElementTo(interaction, wx, wy, shiftKey) {
   const { cx, cy } = interaction
   const currentAngle = Math.atan2(wy - cy, wx - cx)
@@ -203,6 +255,7 @@ export function rotateElementTo(interaction, wx, wy, shiftKey) {
   return nextAngle
 }
 
+// Formats radians as signed degrees (e.g. "+45°", "-15°")
 export function formatSignedDegrees(angleRad) {
   let deg = Math.round(((angleRad || 0) * 180) / Math.PI) % 360
   if (deg > 180) deg -= 360
@@ -211,6 +264,7 @@ export function formatSignedDegrees(angleRad) {
   return deg > 0 ? `+${deg}°` : `${deg}°`
 }
 
+// Adjusts top-left coordinates after resizing so a rotated box stays anchored
 function repositionForRotation(initialBounds, newLocalX, newLocalY, newW, newH, angle) {
   if (!angle) return { x: newLocalX, y: newLocalY }
   const initCx = initialBounds.x + initialBounds.width / 2
@@ -224,6 +278,7 @@ function repositionForRotation(initialBounds, newLocalX, newLocalY, newW, newH, 
   }
 }
 
+// Resizes a box proportionally while preserving its aspect ratio
 function resizeProportionalBox(initialBounds, handle, angle, local) {
   const initW = Math.max(1, initialBounds.width)
   const initH = Math.max(1, initialBounds.height)
@@ -269,6 +324,7 @@ function resizeProportionalBox(initialBounds, handle, angle, local) {
   return { x: pos.x, y: pos.y, width, height }
 }
 
+// Resizes a single element (icons, text, shapes, lines, arrows) toward (wx, wy)
 export function resizeElementTo({ initialBounds, handle, initialEl }, wx, wy) {
   const angle = initialEl.angle || 0
   const local = toLocalPoint(initialEl, wx, wy)
@@ -339,20 +395,13 @@ export function resizeElementTo({ initialBounds, handle, initialEl }, wx, wy) {
 
   const minWidth = initialEl.type === 'note' ? MIN_NOTE_WIDTH : 8
   const minHeight = initialEl.type === 'note' ? MIN_NOTE_HEIGHT : 8
-  let { x, y, width, height } = initialBounds
-
-  if (handle.includes('e')) width = Math.max(minWidth, local.x - x)
-  if (handle.includes('s')) height = Math.max(minHeight, local.y - y)
-  if (handle.includes('w')) {
-    const right = x + width
-    x = Math.min(local.x, right - minWidth)
-    width = right - x
-  }
-  if (handle.includes('n')) {
-    const bottom = y + height
-    y = Math.min(local.y, bottom - minHeight)
-    height = bottom - y
-  }
+  const { x, y, width, height } = resizeBoxBounds(
+    initialBounds,
+    handle,
+    local,
+    minWidth,
+    minHeight,
+  )
 
   const pos = repositionForRotation(initialBounds, x, y, width, height, angle)
 
@@ -362,40 +411,21 @@ export function resizeElementTo({ initialBounds, handle, initialEl }, wx, wy) {
     const sx = width / initW
     const sy = height / initH
 
-    const x1 = pos.x + (initialEl.x - initialBounds.x) * sx
-    const y1 = pos.y + (initialEl.y - initialBounds.y) * sy
-    const x2 = pos.x + (initialEl.x + initialEl.width - initialBounds.x) * sx
-    const y2 = pos.y + (initialEl.y + initialEl.height - initialBounds.y) * sy
-
-    const nextBendOffset =
-      initialEl.type === 'arrow'
-        ? scaleOffset(initialEl.bendOffset, sx, sy)
-        : initialEl.bendOffset
-    const nextCurveOffset =
-      initialEl.type === 'arrow'
-        ? scaleOffset(initialEl.curveOffset, sx, sy)
-        : initialEl.curveOffset
-    const nextElbowOffset =
-      initialEl.type === 'arrow' && initialEl.elbowOffset
-        ? isElbowHorizontal(initialEl)
-          ? initialEl.elbowOffset * sx
-          : initialEl.elbowOffset * sy
-        : initialEl.elbowOffset
-    return {
-      ...initialEl,
-      x: x1,
-      y: y1,
-      width: x2 - x1,
-      height: y2 - y1,
-      bendOffset: nextBendOffset,
-      curveOffset: nextCurveOffset,
-      elbowOffset: nextElbowOffset,
-    }
+    return scaleLineArrow(
+      initialEl,
+      pos.x + (initialEl.x - initialBounds.x) * sx,
+      pos.y + (initialEl.y - initialBounds.y) * sy,
+      pos.x + (initialEl.x + initialEl.width - initialBounds.x) * sx,
+      pos.y + (initialEl.y + initialEl.height - initialBounds.y) * sy,
+      sx,
+      sy,
+    )
   }
 
   return { ...initialEl, x: pos.x, y: pos.y, width, height }
 }
 
+// Rotates all selected elements rigidly around groupCenter by deltaAngle
 export function rotateGroupElements(initialElements, groupCenter, deltaAngle) {
   return initialElements.map((el) => {
     const { cx, cy } = getElementCenter(el)
@@ -405,6 +435,7 @@ export function rotateGroupElements(initialElements, groupCenter, deltaAngle) {
   })
 }
 
+// Resizes all elements inside a group selection box and returns updated bounds
 export function resizeGroupElements(
   initialBounds,
   handle,
@@ -425,28 +456,10 @@ export function resizeGroupElements(
   const hasX = handle.includes('e') || handle.includes('w')
   const hasY = handle.includes('n') || handle.includes('s')
 
-  let { x, y, width, height } = initialBounds
-  if (shiftKey && hasX && hasY) {
-    const box = resizeProportionalBox(initialBounds, handle, 0, local)
-    x = box.x
-    y = box.y
-    width = box.width
-    height = box.height
-  } else {
-    const minSize = 12
-    if (handle.includes('e')) width = Math.max(minSize, local.x - x)
-    if (handle.includes('s')) height = Math.max(minSize, local.y - y)
-    if (handle.includes('w')) {
-      const right = x + width
-      x = Math.min(local.x, right - minSize)
-      width = right - x
-    }
-    if (handle.includes('n')) {
-      const bottom = y + height
-      y = Math.min(local.y, bottom - minSize)
-      height = bottom - y
-    }
-  }
+  const { x, y, width, height } =
+    shiftKey && hasX && hasY
+      ? resizeProportionalBox(initialBounds, handle, 0, local)
+      : resizeBoxBounds(initialBounds, handle, local, 12, 12)
 
   const pos = repositionForRotation(initialBounds, x, y, width, height, groupAngle)
   const nextBounds = { x: pos.x, y: pos.y, width, height }
@@ -464,9 +477,13 @@ export function resizeGroupElements(
     let newCy
     if (groupAngle) {
       const localElC = rotatePoint(elCx, elCy, initCx, initCy, -groupAngle)
-      const scaledLocalCx = x + ((localElC.x - initialBounds.x) / initW) * width
-      const scaledLocalCy = y + ((localElC.y - initialBounds.y) / initH) * height
-      const worldElC = rotatePoint(scaledLocalCx, scaledLocalCy, initCx, initCy, groupAngle)
+      const worldElC = rotatePoint(
+        x + ((localElC.x - initialBounds.x) / initW) * width,
+        y + ((localElC.y - initialBounds.y) / initH) * height,
+        initCx,
+        initCy,
+        groupAngle,
+      )
       newCx = worldElC.x
       newCy = worldElC.y
     } else {
@@ -475,21 +492,19 @@ export function resizeGroupElements(
     }
 
     const forceUniform = Boolean(groupAngle || el.angle)
+    const mapX = (vx) =>
+      forceUniform
+        ? newCx + (vx - elCx) * uniform
+        : x + ((vx - initialBounds.x) / initW) * width
+    const mapY = (vy) =>
+      forceUniform
+        ? newCy + (vy - elCy) * uniform
+        : y + ((vy - initialBounds.y) / initH) * height
 
     if (el.type === 'pen' && el.points?.length) {
       return {
         ...el,
-        points: el.points.map((pt) =>
-          forceUniform
-            ? {
-                x: newCx + (pt.x - elCx) * uniform,
-                y: newCy + (pt.y - elCy) * uniform,
-              }
-            : {
-                x: x + ((pt.x - initialBounds.x) / initW) * width,
-                y: y + ((pt.y - initialBounds.y) / initH) * height,
-              },
-        ),
+        points: el.points.map((pt) => ({ x: mapX(pt.x), y: mapY(pt.y) })),
       }
     }
 
@@ -524,45 +539,23 @@ export function resizeGroupElements(
       }
     }
 
-    if (el.type === 'line' || el.type === 'arrow') {
-      const esx = forceUniform ? uniform : sx
-      const esy = forceUniform ? uniform : sy
-      const x1 = forceUniform
-        ? newCx + (el.x - elCx) * uniform
-        : x + ((el.x - initialBounds.x) / initW) * width
-      const y1 = forceUniform
-        ? newCy + (el.y - elCy) * uniform
-        : y + ((el.y - initialBounds.y) / initH) * height
-      const x2 = forceUniform
-        ? newCx + (el.x + el.width - elCx) * uniform
-        : x + ((el.x + el.width - initialBounds.x) / initW) * width
-      const y2 = forceUniform
-        ? newCy + (el.y + el.height - elCy) * uniform
-        : y + ((el.y + el.height - initialBounds.y) / initH) * height
+    const esx = forceUniform ? uniform : sx
+    const esy = forceUniform ? uniform : sy
 
-      return {
-        ...el,
-        x: x1,
-        y: y1,
-        width: x2 - x1,
-        height: y2 - y1,
-        bendOffset:
-          el.type === 'arrow' ? scaleOffset(el.bendOffset, esx, esy) : el.bendOffset,
-        curveOffset:
-          el.type === 'arrow' ? scaleOffset(el.curveOffset, esx, esy) : el.curveOffset,
-        elbowOffset:
-          el.type === 'arrow' && el.elbowOffset
-            ? isElbowHorizontal(el)
-              ? el.elbowOffset * esx
-              : el.elbowOffset * esy
-            : el.elbowOffset,
-      }
+    if (el.type === 'line' || el.type === 'arrow') {
+      return scaleLineArrow(
+        el,
+        mapX(el.x),
+        mapY(el.y),
+        mapX(el.x + el.width),
+        mapY(el.y + el.height),
+        esx,
+        esy,
+      )
     }
 
     const minW = el.type === 'note' ? MIN_NOTE_WIDTH : 8
     const minH = el.type === 'note' ? MIN_NOTE_HEIGHT : 8
-    const esx = forceUniform ? uniform : sx
-    const esy = forceUniform ? uniform : sy
     const nextW = Math.max(minW, el.width * esx)
     const nextH = Math.max(minH, el.height * esy)
     return {
@@ -577,6 +570,7 @@ export function resizeGroupElements(
   return { elements, nextBounds }
 }
 
+// Appends freehand points or updates shape/line draft dimensions during drawing
 export function updateDrawDraft(draft, startX, startY, wx, wy, shiftKey) {
   if (draft.type === 'pen') {
     return { ...draft, points: [...draft.points, { x: wx, y: wy }] }
@@ -601,6 +595,7 @@ export function updateDrawDraft(draft, startX, startY, wx, wy, shiftKey) {
   return { ...draft, width: dx, height: dy }
 }
 
+// Normalizes a newly drawn sticky note and enforces minimum dimensions
 export function finalizeNoteDraft(finished) {
   const isClick = Math.abs(finished.width) < 16 && Math.abs(finished.height) < 16
   const normalized = isClick

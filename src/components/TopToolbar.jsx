@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react'
-import { TOP_TOOLS } from '../constants/canvasDefaults'
+import { DRAW_TOOL_IDS, DRAW_TOOLS, TOP_TOOLS } from '../constants/canvasDefaults'
 import { isShapeType, SHAPES_BY_ID } from '../constants/shapesCatalog'
 import { useOutsideClick } from '../hooks/useOutsideClick'
 import {
@@ -30,10 +30,19 @@ export function TopToolbar({
   onClearCanvas,
 }) {
   const [moreOpen, setMoreOpen] = useState(false)
+  const [drawMenuOpen, setDrawMenuOpen] = useState(false)
+  const [lastDrawTool, setLastDrawTool] = useState('pen')
   const moreRef = useRef(null)
+  const drawMenuRef = useRef(null)
   const closeMore = useCallback(() => setMoreOpen(false), [])
+  const closeDrawMenu = useCallback(() => setDrawMenuOpen(false), [])
 
   useOutsideClick(moreRef, moreOpen, closeMore)
+  useOutsideClick(drawMenuRef, drawMenuOpen, closeDrawMenu)
+
+  const isDrawActive = DRAW_TOOL_IDS.has(activeTool)
+  const displayDrawTool = isDrawActive ? activeTool : lastDrawTool
+  const drawMenuItems = DRAW_TOOLS
 
   const isExtraShapeActive =
     isShapeType(activeTool) && !TOP_TOOLS.some((t) => t.id === activeTool)
@@ -95,6 +104,80 @@ export function TopToolbar({
         <div className="w-px h-5 bg-[#ececf2] mx-0.5 shrink-0" />
 
         {TOP_TOOLS.map((tool) => {
+          if (tool.id === 'pen') {
+            const activeDrawLabel =
+              DRAW_TOOLS.find((d) => d.id === displayDrawTool)?.label || 'Draw'
+            return (
+              <div key={tool.id} ref={drawMenuRef} className="relative shrink-0">
+                <button
+                  type="button"
+                  data-tool={displayDrawTool}
+                  aria-pressed={isDrawActive}
+                  aria-expanded={drawMenuOpen}
+                  aria-label={`${activeDrawLabel} (${tool.shortcut})`}
+                  onClick={() => {
+                    if (!isDrawActive) {
+                      onSelectTool(displayDrawTool)
+                      setDrawMenuOpen(true)
+                    } else {
+                      setDrawMenuOpen((prev) => !prev)
+                    }
+                  }}
+                  className={`group relative w-9 h-9 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
+                    isDrawActive
+                      ? 'bg-[#e0dfff] text-[#030064]'
+                      : 'text-[#1b1b1f] hover:bg-[#f3f3fa]'
+                  }`}
+                >
+                  <ToolIcon toolId={displayDrawTool} active={isDrawActive} size={17} />
+                  <span
+                    className={`absolute bottom-0.5 right-1 text-[9px] font-medium leading-none pointer-events-none ${
+                      isDrawActive ? 'text-[#5b57d1]' : 'text-[#868e96]'
+                    }`}
+                  >
+                    {tool.shortcut}
+                  </span>
+                  {!drawMenuOpen && (
+                    <TooltipBadge label={`${activeDrawLabel} (${tool.shortcut})`} />
+                  )}
+                </button>
+
+                {drawMenuOpen && (
+                  <div
+                    role="menu"
+                    aria-label="Drawing tools"
+                    className="absolute top-full left-1/2 -translate-x-1/2 mt-2.5 z-40 w-40 bg-white rounded-xl border border-black/8 shadow-[0_6px_24px_rgba(0,0,0,0.1)] p-1.5 text-[13px] text-[#1b1b1f]"
+                  >
+                    {drawMenuItems.map((item) => {
+                      const itemActive = activeTool === item.id
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={itemActive}
+                          onClick={() => {
+                            setLastDrawTool(item.id)
+                            onSelectTool(item.id)
+                            setDrawMenuOpen(false)
+                          }}
+                          className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition-colors cursor-pointer text-left ${
+                            itemActive
+                              ? 'bg-[#e0dfff] text-[#030064] font-medium'
+                              : 'hover:bg-[#f3f3f8]'
+                          }`}
+                        >
+                          <ToolIcon toolId={item.id} active={itemActive} size={15} />
+                          <span>{item.label}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            )
+          }
+
           const isActive = activeTool === tool.id
           return (
             <button
@@ -103,7 +186,10 @@ export function TopToolbar({
               data-tool={tool.id}
               aria-pressed={isActive}
               aria-label={`${tool.label} (${tool.shortcut})`}
-              onClick={() => onSelectTool(tool.id)}
+              onClick={() => {
+                setDrawMenuOpen(false)
+                onSelectTool(tool.id)
+              }}
               className={`group relative w-9 h-9 shrink-0 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
                 isActive
                   ? 'bg-[#e0dfff] text-[#030064]'

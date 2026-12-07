@@ -4,6 +4,7 @@ import {
   getCurvedArrowControl,
   getElbowArrowPoints,
   getElementBounds,
+  getPenStrokeWidth,
   getSharpArrowBendPoint,
   isElbowHorizontal,
 } from './geometry'
@@ -24,6 +25,7 @@ import {
   wrapTextLines,
 } from './sketchPrimitives'
 
+// Draws a polygon shape with fill pattern and straight or sketchy edges
 function drawPolygonShape(
   ctx,
   bounds,
@@ -76,6 +78,7 @@ function drawPolygonShape(
   }
 }
 
+// Draws a curved/organic shape using the given path-tracing callback
 function drawSmoothShape(ctx, bounds, el, rng, sloppiness, traceFn, jitterScale = 1.5) {
   const { x, y, width, height } = bounds
   const trace = () => traceFn(ctx, x, y, width, height)
@@ -103,6 +106,7 @@ function drawSmoothShape(ctx, bounds, el, rng, sloppiness, traceFn, jitterScale 
   }
 }
 
+// Renders a single canvas element (shape, arrow, line, pen, text, note, or image)
 export function renderElement(ctx, el, imageCache, editingId = null) {
   const rng = createRng(el.seed || 12345)
   const bounds = getElementBounds(el)
@@ -277,12 +281,17 @@ export function renderElement(ctx, el, imageCache, editingId = null) {
     }
   } else if (el.type === 'pen' && el.points?.length) {
     const pts = el.points
+    const strokeW = getPenStrokeWidth(el)
+    ctx.lineWidth = strokeW
+    ctx.lineCap = 'round'
+    ctx.lineJoin = 'round'
+    ctx.setLineDash([])
     ctx.beginPath()
     if (pts.length === 1) {
       ctx.arc(
         pts[0].x,
         pts[0].y,
-        Math.max(1, (el.strokeWidth || 3) / 2),
+        Math.max(1, strokeW / 2),
         0,
         Math.PI * 2,
       )
@@ -406,6 +415,7 @@ export function renderElement(ctx, el, imageCache, editingId = null) {
   ctx.restore()
 }
 
+// Draws a circular handle with optional stroke outline
 function drawCircleHandle(ctx, x, y, radius, fill, stroke, lineWidth = 1.5) {
   ctx.fillStyle = fill
   ctx.beginPath()
@@ -418,6 +428,7 @@ function drawCircleHandle(ctx, x, y, radius, fill, stroke, lineWidth = 1.5) {
   }
 }
 
+// Draws the 4 circular corner resize handles around a selection rectangle
 function drawCornerHandles(ctx, sx, sy, sw, sh, invZoom) {
   const cornerRadius = 6 * invZoom
   const cornerStrokeWidth = 1.5 * invZoom
@@ -489,6 +500,7 @@ export function renderSelectionBox(ctx, el, zoom = 1) {
   ctx.restore()
 }
 
+// Draws a subtle dashed highlight around each item in a multi-selection
 export function renderMultiSelectionHighlight(ctx, el, zoom = 1) {
   const invZoom = 1 / Math.max(0.25, zoom)
   const bounds = getElementBounds(el)
@@ -513,6 +525,7 @@ export function renderMultiSelectionHighlight(ctx, el, zoom = 1) {
   ctx.restore()
 }
 
+// Draws the combined selection box and corner handles for multiple selected items
 export function renderGroupSelectionBox(ctx, bounds, zoom = 1, angle = 0) {
   if (!bounds) return
   const invZoom = 1 / Math.max(0.25, zoom)
@@ -538,6 +551,7 @@ export function renderGroupSelectionBox(ctx, bounds, zoom = 1, angle = 0) {
   ctx.restore()
 }
 
+// Draws the translucent cursor marquee selection rectangle
 export function renderMarqueeBox(ctx, rect, zoom = 1) {
   if (!rect) return
   const invZoom = 1 / Math.max(0.25, zoom)

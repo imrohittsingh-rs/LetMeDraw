@@ -7,6 +7,7 @@ const DEFAULT_SAVED_STATE = {
   showGrid: false,
 }
 
+// Loads and validates saved elements, pan, zoom, and grid state from localStorage
 export function loadCanvasState() {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY)
@@ -40,6 +41,7 @@ export function loadCanvasState() {
   }
 }
 
+// Persists the current canvas elements and viewport settings to localStorage
 export function saveCanvasState(state) {
   try {
     const payload = {

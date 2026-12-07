@@ -13,7 +13,7 @@
     color: #1b1b1f;
   }
 
-  input[type="range"].opacity-slider {
+  input[type="range"].range-slider {
     -webkit-appearance: none;
     appearance: none;
     width: 100%;
@@ -22,29 +22,29 @@
     cursor: pointer;
   }
 
-  input[type="range"].opacity-slider::-webkit-slider-thumb {
+  input[type="range"].range-slider::-webkit-slider-thumb {
     -webkit-appearance: none;
     appearance: none;
-    width: 14px;
-    height: 14px;
+    width: 18px;
+    height: 18px;
     border-radius: 9999px;
-    background: #2b2b30;
-    border: 2px solid #2b2b30;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+    background: #ffffff;
+    border: 1.5px solid #6c5ce7;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
     transition: transform 0.12s ease;
   }
 
-  input[type="range"].opacity-slider:hover::-webkit-slider-thumb {
-    transform: scale(1.1);
+  input[type="range"].range-slider:hover::-webkit-slider-thumb {
+    transform: scale(1.08);
   }
 
-  input[type="range"].opacity-slider::-moz-range-thumb {
-    width: 14px;
-    height: 14px;
+  input[type="range"].range-slider::-moz-range-thumb {
+    width: 18px;
+    height: 18px;
     border-radius: 9999px;
-    background: #2b2b30;
-    border: 2px solid #2b2b30;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+    background: #ffffff;
+    border: 1.5px solid #6c5ce7;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
   }
 }
 
@@ -63,10 +63,6 @@
   cursor: url("/cursors/pen.svg") 3 21, crosshair;
 }
 
-.cursor-laser {
-  cursor: url("/cursors/laser.svg") 9 9, crosshair;
-}
-
 @keyframes laser-fade {
   0% {
     opacity: 1;
@@ -82,18 +78,6 @@
   }
 }
 
-@keyframes laser-pulse {
-  0%,
-  100% {
-    transform: scale(1);
-    opacity: 1;
-  }
-  50% {
-    transform: scale(1.18);
-    opacity: 0.8;
-  }
-}
-
 .laser-trail {
   stroke: #ff0000;
   stroke-linecap: round;
@@ -101,14 +85,6 @@
   fill: none;
   shape-rendering: geometricPrecision;
   animation: laser-fade 0.85s ease-out forwards;
-}
-
-.laser-dot {
-  fill: #ff0000;
-  transform-box: fill-box;
-  transform-origin: center;
-  shape-rendering: geometricPrecision;
-  animation: laser-pulse 1s ease-in-out infinite;
 }
 
 .panel-scroll {
